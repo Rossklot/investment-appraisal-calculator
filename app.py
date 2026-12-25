@@ -579,6 +579,66 @@ def generate_pdf_report(
 # --- INITIAL PAGE CONFIG ---
 st.set_page_config(page_title="Investment Appraisal Tool", layout="wide")
 
+# --- Infrastructure Deep-Link Presets (kabamba.org Door 04) ---
+INFRA_PRESETS = {
+    "infra_solar_bess": {
+        "label_en": "50 MW Solar + BESS (Base Case)",
+        "label_fr": "Solaire 50 MW + BESS (Scénario de base)",
+        "capex": 65_000_000.0,
+        "annual_revenue": 8_400_000.0,
+        "annual_opex": 1_550_000.0,
+        "escalation_rate": 2.0,
+        "project_life": 20,
+        "debt_ratio": 70.0,
+        "interest_rate": 5.75,
+        "loan_term": 18,
+        "salvage_value": 10_000_000.0,
+    },
+    "infra_solar_bess_downside": {
+        "label_en": "50 MW Solar + BESS (DSCR Stress-Test)",
+        "label_fr": "Solaire 50 MW + BESS (Test de résistance DSCR)",
+        "capex": 65_000_000.0,
+        "annual_revenue": 7_392_000.0,
+        "annual_opex": 1_937_500.0,
+        "escalation_rate": 1.5,
+        "project_life": 20,
+        "debt_ratio": 70.0,
+        "interest_rate": 7.50,
+        "loan_term": 18,
+        "salvage_value": 6_500_000.0,
+    },
+}
+
+if "params_initialized" not in st.session_state:
+    qp = st.query_params
+
+    url_lang = qp.get("lang", "en").lower()
+    st.session_state["lang"] = "FR" if url_lang == "fr" else "EN"
+
+    url_preset = qp.get("preset", "infra_solar_bess")
+    preset_key = url_preset if url_preset in INFRA_PRESETS else "infra_solar_bess"
+    st.session_state["active_preset"] = preset_key
+
+    for k, v in INFRA_PRESETS[preset_key].items():
+        if k not in ("label_en", "label_fr"):
+            st.session_state[k] = v
+
+    st.session_state["params_initialized"] = True
+
+
+def on_lang_change():
+    st.query_params["lang"] = str(st.session_state["lang"]).lower()
+
+
+def on_preset_change():
+    preset_key = st.session_state["active_preset"]
+    st.query_params["preset"] = preset_key
+    for k, v in INFRA_PRESETS[preset_key].items():
+        if k not in ("label_en", "label_fr"):
+            st.session_state[k] = v
+# --- End Infrastructure Deep-Link Presets ---
+
+
 _persona_labels = {
     "Individual / Wealth": (
         "👤 Patrimoine & FIRE" if ("lang" in locals() and lang == "Français") else "👤 Individual & Wealth"
