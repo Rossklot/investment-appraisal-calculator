@@ -708,6 +708,22 @@ st.caption(t["app_caption"])
 
 # --- SCENARIO PRESETS DICTIONARY ---
 scenarios = {
+    "⚡ 50 MW Solar + BESS (Base Case)": {
+        "loan_amount": 45_500_000.0,
+        "interest_rate": 5.75,
+        "loan_term": 18,
+        "discount_fee": 0.0,
+        "equity": 19_500_000.0,
+        "hurdle": 8.0,
+    },
+    "⚡ 50 MW Solar + BESS (DSCR Stress-Test)": {
+        "loan_amount": 45_500_000.0,
+        "interest_rate": 7.50,
+        "loan_term": 18,
+        "discount_fee": 0.0,
+        "equity": 19_500_000.0,
+        "hurdle": 8.0,
+    },
     "👤 Custom / Individual Investor (Default)": {
         "loan_amount": 500000.0,
         "interest_rate": 6.5,
