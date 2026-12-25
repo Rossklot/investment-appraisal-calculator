@@ -10,7 +10,8 @@ PRESETS = {
         "hurdle": 10.0,
         "cfs": [-100000.0] + [20000.0] * 10,
     },
-    "mining_copper_10yr": {
+
+     "mining_copper_10yr": {
         "label": "⛏️ 10-Year Junior Copper Development",
         "currency": "$",
         "loan": 25_000_000.0,
@@ -19,9 +20,9 @@ PRESETS = {
         "term": 10,
         "fee": 1.0,
         "hurdle": 10.0,
-        "cfs": [-5_000_000.0, 2_500_000, 5_200_000, 8_800_000, 9_500_000, 9_500_000, 8_200_000, 8_000_000, 7_100_000, 4_500_000, 2_800_000],,
+        "cfs": [-5_000_000.0, 2_500_000, 5_200_000, 8_800_000, 9_500_000, 9_500_000, 8_200_000, 8_000_000, 7_100_000, 4_500_000, 2_800_000],
     },
-    "mining_gold_junior": {
+     "mining_gold_junior": {
         "label": "⚱️ Junior Gold Mining Project",
         "currency": "$",
         "loan": 0.0,
