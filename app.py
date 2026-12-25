@@ -813,6 +813,18 @@ selected_preset_key = st.sidebar.selectbox(
 )
 
 selected_scenario = scenarios[selected_preset_key]
+if st.session_state.get("_last_applied_preset") != selected_preset_key:
+    st.session_state["_last_applied_preset"] = selected_preset_key
+    st.session_state["input_loan_amount_text"] = f"{selected_scenario['loan_amount']:.0f}"
+    st.session_state["input_interest_rate"] = float(selected_scenario["interest_rate"])
+    st.session_state["input_loan_term"] = int(selected_scenario["loan_term"])
+    if "discount_fee" in selected_scenario and "input_discount_fee" in st.session_state:
+        st.session_state["input_discount_fee"] = float(selected_scenario["discount_fee"])
+    if "equity" in selected_scenario and "input_equity" in st.session_state:
+        st.session_state["input_equity"] = float(selected_scenario["equity"])
+    if "hurdle" in selected_scenario and "input_hurdle" in st.session_state:
+        st.session_state["input_hurdle"] = float(selected_scenario["hurdle"])
+    st.rerun()
 
 default_curr = query_params.get("currency", "$")
 curr_index = (
