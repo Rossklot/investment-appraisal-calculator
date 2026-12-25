@@ -829,9 +829,9 @@ if st.session_state.get("_last_applied_preset") != selected_preset_key:
     if "discount_fee" in selected_scenario and "input_discount_fee" in st.session_state:
         st.session_state["input_discount_fee"] = float(selected_scenario["discount_fee"])
     if "equity" in selected_scenario and "input_equity" in st.session_state:
-        st.session_state["input_equity"] = float(selected_scenario["equity"])
+        st.session_state["input_initial_equity_text"] = float(selected_scenario["equity"])
     if "hurdle" in selected_scenario and "input_hurdle" in st.session_state:
-        st.session_state["input_hurdle"] = float(selected_scenario["hurdle"])
+        st.session_state["input_hurdle_rate"] = float(selected_scenario["hurdle"])
     st.rerun()
 
 default_curr = query_params.get("currency", "$")
