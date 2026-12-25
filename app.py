@@ -6,6 +6,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 import urllib.parse
+from presets import PRESETS, apply_preset_to_state
 from priority4_differentiators import (
     JURISDICTION_PRESETS,
     apply_reclamation_overlay,
@@ -557,10 +558,10 @@ def generate_pdf_report(
 
     story.append(table)
     _append_institutional_reportlab_sections(
-        story=story if "story" in locals() else Story,
+        story=story,
         styles=styles,
         currency_symbol=currency if "currency" in locals() else currency_symbol,
-        lang=lang if "lang" in locals() else "English",
+        lang=locals().get("lang", "English"),
         bankability_result=bankability_result,
         nsr_royalty_pct=nsr_royalty_pct,
         corporate_tax_rate_pct=corporate_tax_rate_pct,
@@ -616,7 +617,10 @@ if "params_initialized" not in st.session_state:
     st.session_state["lang"] = "FR" if url_lang == "fr" else "EN"
 
     url_preset = qp.get("preset", "infra_solar_bess")
-    preset_key = url_preset if url_preset in INFRA_PRESETS else "infra_solar_bess"
+    preset_key = url_preset if url_preset in PRESETS else "infra_solar_bess"
+    if st.session_state.get("_applied_url_preset") != preset_key:
+        apply_preset_to_state(st.session_state, preset_key)
+        st.session_state["_applied_url_preset"] = preset_key
     st.session_state["active_preset"] = preset_key
 
     for k, v in INFRA_PRESETS[preset_key].items():
@@ -641,17 +645,17 @@ def on_preset_change():
 
 _persona_labels = {
     "Individual / Wealth": (
-        "👤 Patrimoine & FIRE" if ("lang" in locals() and lang == "Français") else "👤 Individual & Wealth"
+        "👤 Patrimoine & FIRE" if (locals().get("lang") == "Français") else "👤 Individual & Wealth"
     ),
     "Project / Mining": (
-        "⛏️ Projet & Minier" if ("lang" in locals() and lang == "Français") else "⛏️ Project & Mining"
+        "⛏️ Projet & Minier" if (locals().get("lang") == "Français") else "⛏️ Project & Mining"
     ),
     "Lender / Credit": (
-        "🏦 Prêteur & Crédit" if ("lang" in locals() and lang == "Français") else "🏦 Lender & Credit"
+        "🏦 Prêteur & Crédit" if (locals().get("lang") == "Français") else "🏦 Lender & Credit"
     ),
 }
 persona_mode = st.segmented_control(
-    "Vue / Profil" if ("lang" in locals() and lang == "Français") else "Audience View",
+    "Vue / Profil" if (locals().get("lang") == "Français") else "Audience View",
     options=["Individual / Wealth", "Project / Mining", "Lender / Credit"],
     default=st.session_state.get("p45_persona_mode", "Project / Mining"),
     format_func=lambda k: _persona_labels.get(k, k),
@@ -665,7 +669,7 @@ p45_is_readonly = str(st.query_params.get("readonly", "0")).strip().lower() in (
 if p45_is_readonly:
     st.info(
         "🔒 **Mode Lecture Seule (Salle des Marchés Partenaire / Prêteur)** — Vue verrouillée pour revue exécutive et export PDF/Excel."
-        if ("lang" in locals() and lang == "Français")
+        if (locals().get("lang") == "Français")
         else "🔒 **Read-Only Partner / Lender Deal Room View** — Locked presentation view for executive review and PDF/Excel export."
     )
     st.markdown(
@@ -690,7 +694,7 @@ if "p45_persona_mode" not in st.session_state:
         "credit": "Lender / Credit",
         "bank": "Lender / Credit",
     }
-    st.session_state["p45_persona_mode"] = _view_alias.get(qp_view if "qp_view" in locals() else "", "Project / Mining")
+    st.session_state["p45_persona_mode"] = _view_alias.get(locals().get("qp_view", ""), "Project / Mining")
 
 selected_lang = st.sidebar.selectbox(
     "🌐 Language / Langue",
@@ -1408,7 +1412,7 @@ _snapshots_export = (
 )
 
 excel_bytes = build_excel_deal_book(
-    org_name=org_name if "org_name" in locals() else "Investment Appraisal",
+    org_name=locals().get("org_name", "Investment Appraisal"),
     currency_symbol=currency_symbol,
     summary_metrics=excel_summary_rows,
     cash_flow_df=df if "df" in locals() else pd.DataFrame(),
@@ -1914,18 +1918,18 @@ if active_persona in ("Project / Mining", "Lender / Credit"):
     st.markdown("---")
     st.markdown(
         "### 🌍 Juridiction Minière, Réserve de Fermeture & Profil ESG"
-        if ("lang" in locals() and lang == "Français")
+        if (locals().get("lang") == "Français")
         else "### 🌍 Jurisdiction Presets, Closure Reserve & ESG Overlay"
     )
 
     _jur_keys = list(JURISDICTION_PRESETS.keys())
     _jur_selected = st.selectbox(
-        "Juridiction / Cadre fiscal" if ("lang" in locals() and lang == "Français") else "Jurisdiction / Tax Regime",
+        "Juridiction / Cadre fiscal" if (locals().get("lang") == "Français") else "Jurisdiction / Tax Regime",
         options=_jur_keys,
         index=0,
         format_func=lambda k: (
             JURISDICTION_PRESETS[k]["fr_label"]
-            if ("lang" in locals() and lang == "Français")
+            if (locals().get("lang") == "Français")
             else JURISDICTION_PRESETS[k]["en_label"]
         ),
         key="step2_jurisdiction",
@@ -1933,7 +1937,7 @@ if active_persona in ("Project / Mining", "Lender / Credit"):
     _jur_meta = JURISDICTION_PRESETS[_jur_selected]
     st.caption(
         f"{_jur_meta['fr_note']} *(Réf. indicative : Redevance NSR ~{_jur_meta['nsr_pct']} %, Impôt ~{_jur_meta['tax_pct']} %)*"
-        if ("lang" in locals() and lang == "Français")
+        if (locals().get("lang") == "Français")
         else f"{_jur_meta['en_note']} *(Indicative benchmark: NSR ~{_jur_meta['nsr_pct']}%, Tax ~{_jur_meta['tax_pct']}%)*"
     )
 
@@ -1941,7 +1945,7 @@ if active_persona in ("Project / Mining", "Lender / Credit"):
     with _c1:
         _reclam_pct = st.number_input(
             "Réserve fermeture / réhabilitation (%)"
-            if ("lang" in locals() and lang == "Français")
+            if (locals().get("lang") == "Français")
             else "Closure / Reclamation Reserve (%)",
             min_value=0.0,
             max_value=25.0,
@@ -1951,7 +1955,7 @@ if active_persona in ("Project / Mining", "Lender / Credit"):
         )
     with _c2:
         _closure_yrs = st.number_input(
-            "Années de fermeture" if ("lang" in locals() and lang == "Français") else "Closure Years",
+            "Années de fermeture" if (locals().get("lang") == "Français") else "Closure Years",
             min_value=1,
             max_value=5,
             value=2,
@@ -1960,7 +1964,7 @@ if active_persona in ("Project / Mining", "Lender / Credit"):
         )
     with _c3:
         _esg_score = st.slider(
-            "Score ESG indicatif (0–100)" if ("lang" in locals() and lang == "Français") else "Indicative ESG Score (0–100)",
+            "Score ESG indicatif (0–100)" if (locals().get("lang") == "Français") else "Indicative ESG Score (0–100)",
             min_value=0,
             max_value=100,
             value=72,
@@ -1970,12 +1974,12 @@ if active_persona in ("Project / Mining", "Lender / Credit"):
 
     _esg_notes = st.text_input(
         "Notes ESG, communautés ou garanties financières"
-        if ("lang" in locals() and lang == "Français")
+        if (locals().get("lang") == "Français")
         else "ESG, Community or Financial Assurance Notes",
         value="",
         placeholder=(
             "Ex. : Garantie de réhabilitation en cours, dialogue communautaire actif..."
-            if ("lang" in locals() and lang == "Français")
+            if (locals().get("lang") == "Français")
             else "e.g., Reclamation bond planned, community engagement active..."
         ),
         key="step2_esg_notes",
@@ -2002,13 +2006,13 @@ if active_persona in ("Project / Mining", "Lender / Credit"):
     with _m1:
         st.metric(
             "Réserve réhabilitation estimée"
-            if ("lang" in locals() and lang == "Français")
+            if (locals().get("lang") == "Français")
             else "Est. Reclamation Reserve",
             f"{_cur_sym}{_reclam_reserve_amt:,.0f}",
         )
     with _m2:
         st.metric(
-            "Score ESG" if ("lang" in locals() and lang == "Français") else "ESG Score",
+            "Score ESG" if (locals().get("lang") == "Français") else "ESG Score",
             f"{int(_esg_score)} / 100",
         )
 
@@ -2024,14 +2028,14 @@ if active_persona in ("Individual / Wealth", "Project / Mining"):
     st.markdown("---")
     st.markdown(
         "#### 🔥 Pont Projet → Patrimoine Personnel (FIRE / Coast FIRE)"
-        if ("lang" in locals() and lang == "Français")
+        if (locals().get("lang") == "Français")
         else "#### 🔥 Project-to-Personal Wealth Bridge (FIRE / Coast FIRE)"
     )
 
     _f1, _f2, _f3, _f4 = st.columns(4)
     with _f1:
         _p4_age = st.number_input(
-            "Âge actuel" if ("lang" in locals() and lang == "Français") else "Current Age",
+            "Âge actuel" if (locals().get("lang") == "Français") else "Current Age",
             min_value=18,
             max_value=85,
             value=38,
@@ -2040,7 +2044,7 @@ if active_persona in ("Individual / Wealth", "Project / Mining"):
         )
     with _f2:
         _p4_target_age = st.number_input(
-            "Âge cible FIRE / Coast" if ("lang" in locals() and lang == "Français") else "Target FIRE / Coast Age",
+            "Âge cible FIRE / Coast" if (locals().get("lang") == "Français") else "Target FIRE / Coast Age",
             min_value=25,
             max_value=90,
             value=55,
@@ -2049,7 +2053,7 @@ if active_persona in ("Individual / Wealth", "Project / Mining"):
         )
     with _f3:
         _p4_spend = st.number_input(
-            "Dépenses annuelles visées" if ("lang" in locals() and lang == "Français") else "Annual Retirement Spend",
+            "Dépenses annuelles visées" if (locals().get("lang") == "Français") else "Annual Retirement Spend",
             min_value=10000.0,
             max_value=500000.0,
             value=65000.0,
@@ -2058,7 +2062,7 @@ if active_persona in ("Individual / Wealth", "Project / Mining"):
         )
     with _f4:
         _p4_portfolio = st.number_input(
-            "Portefeuille actuel" if ("lang" in locals() and lang == "Français") else "Current Portfolio",
+            "Portefeuille actuel" if (locals().get("lang") == "Français") else "Current Portfolio",
             min_value=0.0,
             max_value=25000000.0,
             value=150000.0,
@@ -2092,7 +2096,7 @@ if active_persona in ("Individual / Wealth", "Project / Mining"):
     )
 
     _cur_sym = currency_symbol if "currency_symbol" in locals() else "$"
-    _lang_val = lang if "lang" in locals() else "English"
+    _lang_val = locals().get("lang", "English")
 
     _fm1, _fm2, _fm3, _fm4 = st.columns(4)
     with _fm1:
@@ -2149,7 +2153,7 @@ st.markdown("---")
 st.caption(
     "**kabamba.org** — Outils d'analyse financière et patrimoniale de calibre institutionnel pour minières juniors, promoteurs de projets, prêteurs et investisseurs individuels. "
     "[Calculateur FIRE & Coast FIRE](https://kabamba-fire-calculator.streamlit.app/)"
-    if ("lang" in locals() and lang == "Français")
+    if (locals().get("lang") == "Français")
     else "**kabamba.org** — Institutional-style capital, bankability, and wealth tools for junior miners, project developers, lenders, and individual investors. "
     "[FIRE & Coast FIRE Goal Tracker](https://kabamba-fire-calculator.streamlit.app/)"
 )
