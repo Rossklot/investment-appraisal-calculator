@@ -708,6 +708,15 @@ st.caption(t["app_caption"])
 
 # --- SCENARIO PRESETS DICTIONARY ---
 scenarios = {
+    "👤 Custom / Individual Investor (Default)": {
+        "loan_amount": 500000.0,
+        "interest_rate": 6.5,
+        "loan_term": 10,
+        "discount_fee": 0.0,
+        "equity": 50000.0,
+        "hurdle": 8.0,
+        "flows": [15000.0, 15000.0, 15000.0, 15000.0, 15000.0],
+    },
     "⚡ 50 MW Solar + BESS (Base Case)": {
         "loan_amount": 45_500_000.0,
         "interest_rate": 5.75,
@@ -723,15 +732,6 @@ scenarios = {
         "discount_fee": 0.0,
         "equity": 19_500_000.0,
         "hurdle": 8.0,
-    },
-    "👤 Custom / Individual Investor (Default)": {
-        "loan_amount": 500000.0,
-        "interest_rate": 6.5,
-        "loan_term": 10,
-        "discount_fee": 0.0,
-        "equity": 50000.0,
-        "hurdle": 8.0,
-        "flows": [15000.0, 15000.0, 15000.0, 15000.0, 15000.0],
     },
     "⛏ Junior Gold Mining Project": {
         "loan_amount": 2500000.0,
@@ -794,6 +794,16 @@ scenario_keys = list(scenarios.keys())
 
 default_param = query_params.get("scenario", scenario_keys[0])
 default_index = scenario_keys.index(default_param) if default_param in scenario_keys else 0
+
+# Auto-select preset from ?preset= URL parameter
+_preset_url_map = {
+    "infra_solar_bess": "⚡ 50 MW Solar + BESS (Base Case)",
+    "infra_solar_bess_downside": "⚡ 50 MW Solar + BESS (DSCR Stress-Test)",
+    "custom": "👤 Custom / Individual Investor (Default)",
+}
+_url_preset_key = st.query_params.get("preset", "").lower()
+if _url_preset_key in _preset_url_map and _preset_url_map[_url_preset_key] in scenario_keys:
+    default_index = scenario_keys.index(_preset_url_map[_url_preset_key])
 
 selected_preset_key = st.sidebar.selectbox(
     label=t["select_preset"],
