@@ -619,7 +619,12 @@ if "params_initialized" not in st.session_state:
     url_preset = qp.get("preset", "infra_solar_bess")
     preset_key = url_preset if url_preset in PRESETS else "infra_solar_bess"
     if st.session_state.get("_applied_url_preset") != preset_key:
+        # Clear stale widget values so no numbers bleed over from another preset
+        for _k in list(st.session_state.keys()):
+            if _k not in ("lang", "_applied_url_preset"):
+                del st.session_state[_k]
         apply_preset_to_state(st.session_state, preset_key)
+        st.session_state["preset_selectbox_unique"] = preset_key
         st.session_state["_applied_url_preset"] = preset_key
     st.session_state["active_preset"] = preset_key
 
