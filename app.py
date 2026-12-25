@@ -784,12 +784,16 @@ st.sidebar.markdown(f"### {t['preset_header']}")
 
 query_params = st.query_params
 qp_view = str(query_params.get("view", "mining")).strip().lower()
-qp_lang = query_params.get("lang", None)
-if qp_lang in ("English", "Français") and "lang" not in st.session_state:
+qp_lang_raw = query_params.get("lang", None)
+if isinstance(qp_lang_raw, list):
+    qp_lang_raw = qp_lang_raw[0] if qp_lang_raw else None
+lang_map = {"en": "English", "fr": "Français", "English": "English", "Français": "Français"}
+qp_lang = lang_map.get(qp_lang_raw)
+if qp_lang and "lang" not in st.session_state:
     st.session_state["lang"] = qp_lang
-qp_nsr = float(query_params.get("nsr", 0.0))
-qp_tax = float(query_params.get("tax", 26.5))
-qp_grace = int(float(query_params.get("grace", 0)))
+qp_nsr = float(query_params["nsr"]) if "nsr" in query_params else 0.0
+qp_tax = float(query_params["tax"]) if "tax" in query_params else 26.5
+qp_grace = int(float(query_params["grace"])) if "grace" in query_params else 0
 scenario_keys = list(scenarios.keys())
 
 default_param = query_params.get("scenario", scenario_keys[0])
@@ -797,6 +801,10 @@ default_index = scenario_keys.index(default_param) if default_param in scenario_
 
 # Auto-select preset from ?preset= URL parameter
 _preset_url_map = {
+    "custom": "👤 Custom / Individual Investor (Default)",
+    "mining_copper_10yr": "⛏️ 10-Year Junior Copper Development",
+    "mining_gold_junior": "⚱️ Junior Gold Mining Project",
+    "credit_senior_facility": "🏦 Senior Project Finance Facility",
     "infra_solar_bess": "⚡ 50 MW Solar + BESS (Base Case)",
     "infra_solar_bess_downside": "⚡ 50 MW Solar + BESS (DSCR Stress-Test)",
     "custom": "👤 Custom / Individual Investor (Default)",
