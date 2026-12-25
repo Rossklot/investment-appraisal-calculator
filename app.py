@@ -623,6 +623,9 @@ if "params_initialized" not in st.session_state:
         for _k in list(st.session_state.keys()):
             if _k not in ("lang", "_applied_url_preset"):
                 del st.session_state[_k]
+                # Ignore conflicting URL cash-flow/sizing overrides when a valid preset is set
+        for _qp_key in ("cfs", "loan", "equity", "rate", "fee", "hurdle"):
+            st.query_params.pop(_qp_key, None)
         apply_preset_to_state(st.session_state, preset_key)
         st.session_state["preset_selectbox_unique"] = preset_key
         st.session_state["_applied_url_preset"] = preset_key
