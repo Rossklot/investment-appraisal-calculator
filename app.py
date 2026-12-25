@@ -825,6 +825,14 @@ _url_preset_key = st.query_params.get("preset", "").lower()
 if _url_preset_key in _preset_url_map and _preset_url_map[_url_preset_key] in scenario_keys:
     default_index = scenario_keys.index(_preset_url_map[_url_preset_key])
 
+preset_param = query_params.get("preset")
+if (
+    preset_param in scenarios
+    and st.session_state.get("_applied_preset_qp") != preset_param
+):
+    st.session_state["preset_selectbox_unique"] = preset_param
+    st.session_state["_applied_preset_qp"] = preset_param
+
 selected_preset_key = st.sidebar.selectbox(
     label=t["select_preset"],
     options=scenario_keys,
