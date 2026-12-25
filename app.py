@@ -1022,11 +1022,23 @@ if not use_mining_template:
 else:
     # --- PRIORITY 1: GUIDED JUNIOR MINING TEMPLATE & FULL OVERRIDE ---
     archetype_keys = list(MINING_ARCHETYPES.keys())
+    _url_preset_key = st.query_params.get("preset", "").strip()
+    _url_preset_map = {
+        "mining_gold_junior": "small_scale_gold",
+        "credit_senior_facility": "open_pit_copper",
+        "infra_solar_bess": "open_pit_copper",
+        "infra_solar_bess_downside": "open_pit_copper",
+    }
+    _mapped_arch = _url_preset_map.get(_url_preset_key)
+    _arch_default_idx = archetype_keys.index(_mapped_arch) if _mapped_arch in archetype_keys else 0
+    if _url_preset_key in _url_preset_map:
+        st.caption(f"Preset loaded from URL: `{_url_preset_key}`")
     selected_arch = st.selectbox(
         "Mining Archetype" if lang == "EN" else "Archétype Minier",
         options=archetype_keys,
         format_func=lambda k: MINING_ARCHETYPES[k]["label"][lang],
         key="mining_archetype_select",
+        index=_arch_default_idx,
     )
 
     arch_cfg = MINING_ARCHETYPES[selected_arch]
