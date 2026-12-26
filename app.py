@@ -1131,28 +1131,6 @@ if not _is_mining_preset:
 else:
     use_mining_template = st.toggle(mining_toggle_label, value=True)
 
-def _get_preset_cf(year_idx: int, default: float = 0.0) -> float:
-    """Return year_idx (0-based) cash flow from session state or active preset."""
-    for src_obj in (
-        st.session_state.get("preset_cash_flows"),
-        st.session_state.get("cash_flows"),
-    ):
-        if isinstance(src_obj, (list, tuple)) and year_idx < len(src_obj):
-            try:
-                return float(src_obj[year_idx])
-            except (TypeError, ValueError):
-                pass
-    for key in ("selected_scenario", "active_scenario"):
-        scen = globals().get(key)
-        if isinstance(scen, dict):
-            for k in ("cash_flows", "cfs", "annual_noi"):
-                vals = scen.get(k)
-                if isinstance(vals, (list, tuple)) and year_idx < len(vals):
-                    try:
-                        return float(vals[year_idx])
-                    except (TypeError, ValueError):
-                        pass
-    return float(default)
 if not use_mining_template:
     st.subheader(t["expected_cf"])
     cash_flows = []
@@ -1163,6 +1141,24 @@ if not use_mining_template:
             if year <= len(url_flows):
                 default_cf = float(url_flows[year - 1])
             else:
+                def _get_preset_cf(year_idx: int, default: float = 0.0) -> float:
+                    for _src in (st.session_state.get('preset_cash_flows'), st.session_state.get('cash_flows')):
+                        if isinstance(_src, (list, tuple)) and year_idx < len(_src):
+                            try:
+                                return float(_src[year_idx])
+                            except (TypeError, ValueError):
+                                pass
+                    for _k in ('selected_scenario', 'active_scenario'):
+                        _scen = globals().get(_k)
+                        if isinstance(_scen, dict):
+                            for _fk in ('cash_flows', 'cfs', 'annual_noi'):
+                                _vals = _scen.get(_fk)
+                                if isinstance(_vals, (list, tuple)) and year_idx < len(_vals):
+                                    try:
+                                        return float(_vals[year_idx])
+                                    except (TypeError, ValueError):
+                                        pass
+                    return float(default)
                 default_cf = float(url_flows[-1]) if url_flows else _get_preset_cf(i, default=0.0)
 
             cf_raw = st.text_input(
