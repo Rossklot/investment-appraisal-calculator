@@ -12,6 +12,7 @@ PRESETS = {
     },
 
      "mining_copper_10yr": {
+        "is_mining": True,
         "label": "⛏️ 10-Year Junior Copper Development",
         "currency": "$",
         "loan": 25_000_000.0,
@@ -35,6 +36,7 @@ PRESETS = {
         "cfs": [-2_000_000] + [1_500_000] * 9 + [-1_500_000],
     },
     "credit_senior_facility": {
+        "is_mining": False,
         "label": "🏦 Senior Project Finance Facility",
         "currency": "$",
         "loan": 5_000_000.0,
