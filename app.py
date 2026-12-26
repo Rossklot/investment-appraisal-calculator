@@ -1132,23 +1132,27 @@ else:
     use_mining_template = st.toggle(mining_toggle_label, value=True)
 
 def _get_preset_cf(year_idx: int, default: float = 0.0) -> float:
-    for src_obj in (st.session_state.get("preset_cash_flows"), st.session_state.get("cash_flows")):
+    """Return year_idx (0-based) cash flow from session state or active preset."""
+    for src_obj in (
+        st.session_state.get("preset_cash_flows"),
+        st.session_state.get("cash_flows"),
+    ):
         if isinstance(src_obj, (list, tuple)) and year_idx < len(src_obj):
             try:
                 return float(src_obj[year_idx])
             except (TypeError, ValueError):
                 pass
-    scen = globals().get("selected_scenario")
-    if isinstance(scen, dict):
-        for k in ("cash_flows", "cfs", "annual_noi"):
-            vals = scen.get(k)
-            if isinstance(vals, (list, tuple)) and year_idx < len(vals):
-                try:
-                    return float(vals[year_idx])
-                except (TypeError, ValueError):
-                    pass
+    for key in ("selected_scenario", "active_scenario"):
+        scen = globals().get(key)
+        if isinstance(scen, dict):
+            for k in ("cash_flows", "cfs", "annual_noi"):
+                vals = scen.get(k)
+                if isinstance(vals, (list, tuple)) and year_idx < len(vals):
+                    try:
+                        return float(vals[year_idx])
+                    except (TypeError, ValueError):
+                        pass
     return float(default)
-
 if not use_mining_template:
     st.subheader(t["expected_cf"])
     cash_flows = []
