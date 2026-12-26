@@ -1159,7 +1159,7 @@ if not use_mining_template:
                                     except (TypeError, ValueError):
                                         pass
                     return float(default)
-                default_cf = float(url_flows[-1]) if url_flows else _get_preset_cf(i, default=0.0)
+                default_cf = float(url_flows[-1]) if url_flows else _get_preset_cf(0, default=0.0)
 
             cf_raw = st.text_input(
                 label=t["year_noi"].format(year),
