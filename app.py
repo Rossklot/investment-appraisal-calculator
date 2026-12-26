@@ -846,13 +846,64 @@ if st.session_state.get("_last_applied_preset") != selected_preset_key:
     st.session_state["input_loan_amount_text"] = f"{selected_scenario['loan_amount']:.0f}"
     st.session_state["input_interest_rate"] = float(selected_scenario["interest_rate"])
     st.session_state["input_loan_term"] = int(selected_scenario["loan_term"])
-    if "discount_fee" in selected_scenario and "input_discount_fee" in st.session_state:
-        st.session_state["input_discount_fee"] = float(selected_scenario["discount_fee"])
-    if "equity" in selected_scenario and "input_initial_equity_text" in st.session_state:
-        st.session_state["input_initial_equity_text"] = str(selected_scenario["equity"])
-    if "hurdle" in selected_scenario and "input_hurdle_rate" in st.session_state:
-        st.session_state["input_hurdle_rate"] = float(selected_scenario["hurdle"])
-    st.rerun()
+    apply_scenario(selected_preset_key, selected_scenario, source="preset")
+
+_MINING_CACHE_KEYS = (
+    "mining_archetype",
+    "mining_price_deck",
+    "mining_active_price",
+    "mining_tonnes",
+    "mining_grade",
+    "mining_recovery",
+    "mining_aisc",
+    "mining_life",
+    "mining_capex",
+)
+
+def _clear_mining_cache() -> None:
+    for _k in _MINING_CACHE_KEYS:
+        st.session_state.pop(_k, None)
+
+def apply_scenario(scenario_name: str, scenario: dict, source: str = "preset") -> None:
+    """Apply a scenario dict deterministically without stale query-param or mining leakage."""
+    is_mining = bool(scenario.get("is_mining", False))
+    if "mining_mode" in st.session_state:
+        st.session_state["mining_mode"] = is_mining
+    if not is_mining:
+        for k in (
+            "mining_archetype",
+            "mining_price_deck",
+            "mining_active_price",
+            "mining_tonnes",
+            "mining_grade",
+            "mining_recovery",
+            "mining_aisc",
+            "mining_life",
+            "mining_capex",
+        ):
+            st.session_state.pop(k, None)
+
+    mapping = {
+        "loan": ("input_loan_amount", float),
+        "rate": ("input_loan_rate", float),
+        "term": ("input_loan_term", float),
+        "discount_fee": ("input_discount_fee", float),
+        "equity": ("input_initial_equity_text", str),
+        "hurdle": ("input_hurdle_rate", float),
+    }
+    for src_key, (state_key, caster) in mapping.items():
+        if src_key in scenario and state_key in st.session_state:
+            st.session_state[state_key] = caster(scenario[src_key])
+
+    if "cfs" in scenario and "cash_flows" in st.session_state:
+        st.session_state["cash_flows"] = list(scenario["cfs"])
+
+    if source == "preset":
+        st.query_params["scenario"] = scenario_name
+        for stale in ("loan", "equity", "cfs", "rate", "term", "fee"):
+            if stale in st.query_params:
+                del st.query_params[stale]
+
 
 default_curr = query_params.get("currency", "$")
 curr_index = (
@@ -1244,6 +1295,15 @@ permalink_params = {
     "cfs": cfs_str,
 }
 
+_preset_active = st.session_state.get("_applied_url_preset") in SCENARIOS or (
+    "selected_preset_key" in locals() and selected_preset_key in SCENARIOS and st.session_state.get("scenario_mode") != "custom"
+)
+if _preset_active:
+    for _k in ("loan", "equity", "cfs", "rate", "term", "fee"):
+        permalink_params.pop(_k, None)
+    for _k in ("loan", "equity", "cfs", "rate", "term", "fee"):
+        if _k in st.query_params:
+            del st.query_params[_k]
 st.query_params.update(permalink_params)
 
 base_url = "https://kabamba-appraisal-tool.streamlit.app/?"

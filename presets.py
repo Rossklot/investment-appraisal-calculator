@@ -23,6 +23,7 @@ PRESETS = {
         "cfs": [-5_000_000.0, 2_500_000, 5_200_000, 8_800_000, 9_500_000, 9_500_000, 8_200_000, 8_000_000, 7_100_000, 4_500_000, 2_800_000],
     },
      "mining_gold_junior": {
+        "is_mining": True,
         "label": "⚱️ Junior Gold Mining Project",
         "currency": "$",
         "loan": 0.0,
@@ -45,6 +46,7 @@ PRESETS = {
         "cfs": [-7_500_000] + [2_100_000] * 7,
     },
     "infra_solar_bess": {
+        "is_mining": False,
         "label": "⚡ 50 MW Solar + BESS (Base Case)",
         "currency": "$",
         "loan": 45_500_000.0,
@@ -56,6 +58,7 @@ PRESETS = {
         "cfs": [-19_500_000] + [6_200_000] * 20,
     },
     "infra_solar_bess_downside": {
+        "is_mining": False,
         "label": "⚡ 50 MW Solar + BESS (DSCR Stress-Test)",
         "currency": "$",
         "loan": 45_500_000.0,
