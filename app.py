@@ -1110,7 +1110,16 @@ mining_toggle_label = (
     if lang == "EN"
     else "⛏️ Mode Modèle Minier Guidé (Montée en puissance → Régime permanent → Fermeture)"
 )
-use_mining_template = st.toggle(mining_toggle_label, value=True)
+_is_mining_preset = (
+    bool(selected_scenario.get("is_mining", False))
+    if "selected_scenario" in globals() and isinstance(selected_scenario, dict)
+    else False
+)
+if not _is_mining_preset:
+    _clear_mining_cache()
+    use_mining_template = False
+else:
+    use_mining_template = st.toggle(mining_toggle_label, value=True)
 
 if not use_mining_template:
     st.subheader(t["expected_cf"])
