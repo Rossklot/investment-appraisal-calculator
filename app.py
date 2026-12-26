@@ -1110,7 +1110,44 @@ mining_toggle_label = (
     if lang == "EN"
     else "⛏️ Mode Modèle Minier Guidé (Montée en puissance → Régime permanent → Fermeture)"
 )
-use_mining_template = st.toggle(mining_toggle_label, value=True)
+_preset_key = str(
+    globals().get("selected_preset_key")
+    or st.session_state.get("preset")
+    or st.query_params.get("preset")
+    or ""
+)
+_scen_obj = globals().get("selected_scenario")
+if isinstance(_scen_obj, dict) and "is_mining" in _scen_obj:
+    _is_mining_preset = bool(_scen_obj["is_mining"])
+elif _preset_key:
+    _is_mining_preset = _preset_key.startswith("mining_")
+else:
+    _is_mining_preset = False
+
+if not _is_mining_preset:
+    if "_clear_mining_cache" in globals():
+        _clear_mining_cache()
+    use_mining_template = False
+else:
+    use_mining_template = st.toggle(mining_toggle_label, value=True)
+
+def _get_preset_cf(year_idx: int, default: float = 0.0) -> float:
+    for src_obj in (st.session_state.get("preset_cash_flows"), st.session_state.get("cash_flows")):
+        if isinstance(src_obj, (list, tuple)) and year_idx < len(src_obj):
+            try:
+                return float(src_obj[year_idx])
+            except (TypeError, ValueError):
+                pass
+    scen = globals().get("selected_scenario")
+    if isinstance(scen, dict):
+        for k in ("cash_flows", "cfs", "annual_noi"):
+            vals = scen.get(k)
+            if isinstance(vals, (list, tuple)) and year_idx < len(vals):
+                try:
+                    return float(vals[year_idx])
+                except (TypeError, ValueError):
+                    pass
+    return float(default)
 
 if not use_mining_template:
     st.subheader(t["expected_cf"])
@@ -1122,7 +1159,7 @@ if not use_mining_template:
             if year <= len(url_flows):
                 default_cf = float(url_flows[year - 1])
             else:
-                default_cf = float(url_flows[-1]) if url_flows else 35000.0
+                default_cf = float(url_flows[-1]) if url_flows else _get_preset_cf(i, default=0.0)
 
             cf_raw = st.text_input(
                 label=t["year_noi"].format(year),
