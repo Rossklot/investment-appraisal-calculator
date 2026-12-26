@@ -1167,9 +1167,10 @@ if not use_mining_template:
                     or (globals().get('selected_scenario') or {}).get('annual_noi')
                     or [0.0]
                 )
-                _cf_idx = min(i, len(_cf_list) - 1) if isinstance(_cf_list, (list, tuple)) and len(_cf_list) > 0 else 0
-                _cf_val = _cf_list[_cf_idx] if isinstance(_cf_list, (list, tuple)) and len(_cf_list) > 0 else 0.0
-                default_cf = float(url_flows[-1]) if url_flows else float(_cf_val)
+                _cf_series = _cf_list if isinstance(_cf_list, (list, tuple)) and len(_cf_list) > 0 else [0.0]
+                _cf_pos = locals().get('i', 0)
+                _cf_idx = min(_cf_pos, len(_cf_series) - 1) if isinstance(_cf_pos, int) else 0
+                default_cf = float(url_flows[-1]) if url_flows else float(_cf_series[_cf_idx])
 
             cf_raw = st.text_input(
                 label=t["year_noi"].format(year),
