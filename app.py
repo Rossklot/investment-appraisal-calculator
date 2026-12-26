@@ -1295,7 +1295,7 @@ permalink_params = {
     "cfs": cfs_str,
 }
 
-_preset_active = st.session_state.get("_applied_url_preset") in SCENARIOS or (
+_preset_active = st.session_state.get("_applied_url_preset") in globals().get("SCENARIOS", globals().get("PRESETS", {})) or (
     "selected_preset_key" in locals() and selected_preset_key in SCENARIOS and st.session_state.get("scenario_mode") != "custom"
 )
 if _preset_active:
