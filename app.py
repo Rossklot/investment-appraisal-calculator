@@ -841,13 +841,6 @@ selected_preset_key = st.sidebar.selectbox(
 )
 
 selected_scenario = scenarios[selected_preset_key]
-if st.session_state.get("_last_applied_preset") != selected_preset_key:
-    st.session_state["_last_applied_preset"] = selected_preset_key
-    st.session_state["input_loan_amount_text"] = f"{selected_scenario['loan_amount']:.0f}"
-    st.session_state["input_interest_rate"] = float(selected_scenario["interest_rate"])
-    st.session_state["input_loan_term"] = int(selected_scenario["loan_term"])
-    apply_scenario(selected_preset_key, selected_scenario, source="preset")
-
 _MINING_CACHE_KEYS = (
     "mining_archetype",
     "mining_price_deck",
@@ -904,6 +897,14 @@ def apply_scenario(scenario_name: str, scenario: dict, source: str = "preset") -
             if stale in st.query_params:
                 del st.query_params[stale]
 
+
+
+if st.session_state.get("_last_applied_preset") != selected_preset_key:
+    st.session_state["_last_applied_preset"] = selected_preset_key
+    st.session_state["input_loan_amount_text"] = f"{selected_scenario['loan_amount']:.0f}"
+    st.session_state["input_interest_rate"] = float(selected_scenario["interest_rate"])
+    st.session_state["input_loan_term"] = int(selected_scenario["loan_term"])
+    apply_scenario(selected_preset_key, selected_scenario, source="preset")
 
 default_curr = query_params.get("currency", "$")
 curr_index = (
