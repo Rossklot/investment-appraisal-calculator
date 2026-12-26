@@ -1159,7 +1159,16 @@ if not use_mining_template:
                                     except (TypeError, ValueError):
                                         pass
                     return float(default)
-                default_cf = float(url_flows[-1]) if url_flows else float(((st.session_state.get('preset_cash_flows') or st.session_state.get('cash_flows') or (globals().get('selected_scenario') or {}).get('cash_flows') or (globals().get('selected_scenario') or {}).get('cfs') or (globals().get('selected_scenario') or {}).get('annual_noi') or [0.0])[min(i, max(0, len((st.session_state.get('preset_cash_flows') or st.session_state.get('cash_flows') or (globals().get('selected_scenario') or {}).get('cash_flows') or (globals().get('selected_scenario') or {}).get('cfs') or (globals().get('selected_scenario') or {}).get('annual_noi') or [0.0])) - 1))])
+                _cf_candidates = (
+                    st.session_state.get('preset_cash_flows'),
+                    st.session_state.get('cash_flows'),
+                    (globals().get('selected_scenario') or {}).get('cash_flows'),
+                    (globals().get('selected_scenario') or {}).get('cfs'),
+                    (globals().get('selected_scenario') or {}).get('annual_noi'),
+                )
+                _cf_series = next((c for c in _cf_candidates if isinstance(c, (list, tuple)) and len(c) > 0), [0.0])
+                _cf_val = _cf_series[min(i, len(_cf_series) - 1)]
+                default_cf = float(url_flows[-1]) if url_flows else float(_cf_val)
 
             cf_raw = st.text_input(
                 label=t["year_noi"].format(year),
