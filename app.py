@@ -1129,25 +1129,6 @@ if not _is_mining_preset:
         _clear_mining_cache()
     use_mining_template = False
 else:
-    _preset_key = str(
-    globals().get("selected_preset_key")
-    or st.session_state.get("preset")
-    or st.query_params.get("preset")
-    or ""
-)
-_scen_obj = globals().get("selected_scenario")
-if isinstance(_scen_obj, dict) and "is_mining" in _scen_obj:
-    _is_mining_preset = bool(_scen_obj["is_mining"])
-elif _preset_key:
-    _is_mining_preset = _preset_key.startswith("mining_")
-else:
-    _is_mining_preset = False
-
-if not _is_mining_preset:
-    if "_clear_mining_cache" in globals():
-        _clear_mining_cache()
-    use_mining_template = False
-else:
     use_mining_template = st.toggle(mining_toggle_label, value=True)
 
 if not use_mining_template:
