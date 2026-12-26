@@ -975,7 +975,15 @@ bankability = evaluate_bankability(
     interest_rate=interest_rate,
 )
 b1, b2, b3, b4 = st.columns([1.4, 1, 1, 1])
-b1.success(f"🏦 {bankability['status']}") if bankability["badge"] == "success" else (b1.warning(f"⚠️ {bankability['status']}") if bankability["badge"] == "warning" else b1.error(f"🚨 {bankability['status']}"))
+with b1:
+    _badge = bankability.get("badge")
+    _status = bankability.get("status", "N/A")
+    if _badge == "success":
+        st.success(f"🏦 {_status}")
+    elif _badge == "warning":
+        st.warning(f"⚠️ {_status}")
+    else:
+        st.error(f"🚨 {_status}")
 b2.metric("Minimum DSCR", f"{bankability['min_dscr']:.2f}x")
 b3.metric("LLCR", f"{bankability['llcr']:.2f}x" if not np.isnan(bankability["llcr"]) else "N/A")
 b4.metric("Equity Payback", f"{bankability['payback_year']:.1f} yrs" if bankability["payback_year"] is not None else "Unrecovered")
