@@ -853,9 +853,24 @@ _MINING_CACHE_KEYS = (
     "mining_capex",
 )
 
+_MINING_NUMERIC_KEYS = (
+    "mining_active_price",
+    "mining_tonnes",
+    "mining_grade",
+    "mining_recovery",
+    "mining_aisc",
+    "mining_life",
+    "mining_capex",
+)
+
 def _clear_mining_cache() -> None:
+    st.session_state["mining_mode"] = False
     for _k in _MINING_CACHE_KEYS:
-        st.session_state.pop(_k, None)
+        if _k in _MINING_NUMERIC_KEYS:
+            st.session_state[_k] = 0.0
+        else:
+            st.session_state.pop(_k, None)
+
 
 
 def _auto_select_mining_archetype(scenario_name: str, scenario: dict) -> None:
