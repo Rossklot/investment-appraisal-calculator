@@ -849,7 +849,7 @@ if st.session_state.get("_last_applied_preset") != selected_preset_key:
     if "discount_fee" in selected_scenario and "input_discount_fee" in st.session_state:
         st.session_state["input_discount_fee"] = float(selected_scenario["discount_fee"])
     if "equity" in selected_scenario and "input_initial_equity_text" in st.session_state:
-        st.session_state["input_initial_equity_text"] = float(selected_scenario["equity"])
+        st.session_state["input_initial_equity_text"] = str(selected_scenario["equity"])
     if "hurdle" in selected_scenario and "input_hurdle_rate" in st.session_state:
         st.session_state["input_hurdle_rate"] = float(selected_scenario["hurdle"])
     st.rerun()
