@@ -857,8 +857,34 @@ def _clear_mining_cache() -> None:
     for _k in _MINING_CACHE_KEYS:
         st.session_state.pop(_k, None)
 
+
+def _auto_select_mining_archetype(scenario_name: str, scenario: dict) -> None:
+    """Sync mining_archetype session state when switching to a mining preset."""
+    if not scenario.get("is_mining", False):
+        return
+    explicit = scenario.get("mining_archetype")
+    if explicit:
+        st.session_state["mining_archetype"] = explicit
+        return
+    name_l = (scenario_name or "").lower()
+    if "gold" in name_l:
+        target_kw = "gold"
+    elif "copper" in name_l:
+        target_kw = "copper"
+    else:
+        return
+    # Match against whichever archetype dict/list is available in globals()
+    for sym in ("MINING_ARCHETYPES", "ARCHETYPES", "MINING_TEMPLATES"):
+        pool = globals().get(sym)
+        if isinstance(pool, dict):
+            for k in pool.keys():
+                if target_kw in str(k).lower():
+                    st.session_state["mining_archetype"] = k
+                    return
+
 def apply_scenario(scenario_name: str, scenario: dict, source: str = "preset") -> None:
     """Apply a scenario dict deterministically without stale query-param or mining leakage."""
+    _auto_select_mining_archetype(scenario_name, scenario)
     is_mining = bool(scenario.get("is_mining", False))
     if "mining_mode" in st.session_state:
         st.session_state["mining_mode"] = is_mining
