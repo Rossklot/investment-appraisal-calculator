@@ -1159,7 +1159,7 @@ if not use_mining_template:
                                     except (TypeError, ValueError):
                                         pass
                     return float(default)
-                default_cf = float(url_flows[-1]) if url_flows else float(((st.session_state.get('preset_cash_flows') or st.session_state.get('cash_flows') or (globals().get('selected_scenario') or {}).get('cash_flows') or (globals().get('selected_scenario') or {}).get('cfs') or (globals().get('selected_scenario') or {}).get('annual_noi') or [0.0])[min(i, max(0, len((st.session_state.get('preset_cash_flows') or st.session_state.get('cash_flows') or (globals().get('selected_scenario') or {}).get('cash_flows') or (globals().get('selected_scenario') or {}).get('cfs') or (globals().get('selected_scenario') or {}).get('annual_noi') or [0.0])) - 1))])
+                default_cf = float(url_flows[-1]) if url_flows else _get_preset_cf(i, default=0.0)
 
             cf_raw = st.text_input(
                 label=t["year_noi"].format(year),
