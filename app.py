@@ -1460,7 +1460,7 @@ st.download_button(
 excel_summary_rows = [
     ("Valuation", "Initial Capital Outlay", f"{currency_symbol}{total_initial_outlay:,.2f}"),
     ("Valuation", "Net Present Value (NPV)", f"{currency_symbol}{npv:,.2f}"),
-    ("Valuation", "Internal Rate of Return (IRR)", f"{irr * 100:.2f}%" if not np.isnan(irr) else "N/A"),
+    ("Valuation", "Internal Rate of Return (IRR)", f"{irr * 100:.2f}%" if (irr is not None and isinstance(irr, (int, float, np.number)) and not np.isnan(irr)) else "N/A"),
     ("Valuation", "Discount / Hurdle Rate", f"{hurdle_rate * 100:.2f}%"),
     ("Capital & Structuring", "Debt Financing Amount", f"{currency_symbol}{loan_amount:,.2f}"),
     ("Capital & Structuring", "Interest Rate", f"{interest_rate * 100:.2f}%"),
