@@ -715,35 +715,164 @@ else:
     active_preset_key = selected_preset_key
 
 if is_infra_preset(active_preset_key):
-    stress = -0.15 if active_preset_key == "infra_solar_bess_downside" else 0.0
-    res = run_solar_bess_model(SolarBessInputs(revenue_stress_pct=stress))
+    import dataclasses
+    import pandas as pd
 
-    st.subheader("50 MW / 100 MWh Solar + BESS — Project Finance View")
+    is_fr = str(globals().get("selected_lang", "en")).lower().startswith("fr")
+    default_stress = -15 if active_preset_key == "infra_solar_bess_downside" else 0
+
+    def _t(en_text: str, fr_text: str) -> str:
+        return fr_text if is_fr else en_text
+
+    st.subheader(
+        _t(
+            "50 MW / 100 MWh Solar + BESS — Project Finance View",
+            "Solaire 50 MW / 100 MWh + BESS — Vue Financement de Projet",
+        )
+    )
+
+    # Interactive sliders in an expander or clean top row
+    with st.expander(
+        _t("Adjust Key Assumptions (Live Stress Test)", "Ajuster les hypothèses clés (Test de résistance en direct)"),
+        expanded=True,
+    ):
+        s1, s2 = st.columns(2)
+        with s1:
+            rev_stress_pct = st.slider(
+                _t("Revenue Stress (%)", "Variation des revenus (%)"),
+                min_value=-40,
+                max_value=20,
+                value=default_stress,
+                step=1,
+                key=f"infra_rev_stress_{active_preset_key}",
+            )
+            debt_rate_pct = st.slider(
+                _t("Senior Debt Interest Rate (%)", "Taux d'intérêt de la dette senior (%)"),
+                min_value=2.0,
+                max_value=12.0,
+                value=6.0,
+                step=0.25,
+                key=f"infra_debt_rate_{active_preset_key}",
+            )
+        with s2:
+            leverage_pct = st.slider(
+                _t("Debt Leverage / Gearing (%)", "Effet de levier / Dette (%)"),
+                min_value=0,
+                max_value=85,
+                value=70,
+                step=5,
+                key=f"infra_leverage_{active_preset_key}",
+            )
+            capex_m = st.slider(
+                _t("Total CapEx ($M)", "Investissement total — CapEx (M$)"),
+                min_value=30.0,
+                max_value=120.0,
+                value=65.0,
+                step=1.0,
+                key=f"infra_capex_{active_preset_key}",
+            )
+
+    # Build SolarBessInputs safely using only fields defined on the dataclass
+    valid_fields = {f.name for f in dataclasses.fields(SolarBessInputs)} if dataclasses.is_dataclass(SolarBessInputs) else set()
+    candidate_kwargs = {
+        "revenue_stress_pct": rev_stress_pct / 100.0,
+        "debt_rate": debt_rate_pct / 100.0,
+        "interest_rate": debt_rate_pct / 100.0,
+        "leverage_pct": leverage_pct / 100.0,
+        "debt_ratio": leverage_pct / 100.0,
+        "debt_pct": leverage_pct / 100.0,
+        "capex": capex_m * 1_000_000.0,
+        "total_capex": capex_m * 1_000_000.0,
+    }
+    model_kwargs = {k: v for k, v in candidate_kwargs.items() if k in valid_fields}
+    res = run_solar_bess_model(SolarBessInputs(**model_kwargs))
+
+    # Top KPI row
     c1, c2, c3, c4 = st.columns(4)
     with c1:
-        st.metric("Senior Debt (70%)", f"${res.loan_amount:,.0f}")
+        st.metric(
+            _t(f"Senior Debt ({leverage_pct}%)", f"Dette senior ({leverage_pct} %)"),
+            f"${res.loan_amount:,.0f}",
+        )
     with c2:
-        st.metric("Annual Debt Service", f"${res.annual_debt_service:,.0f}")
+        st.metric(
+            _t("Annual Debt Service", "Service de la dette annuel"),
+            f"${res.annual_debt_service:,.0f}",
+        )
     with c3:
-        st.metric("Equity NPV (10.5%)", f"${res.npv_equity:,.0f}")
+        st.metric(
+            _t("Equity NPV (10.5%)", "VAN Fonds Propres (10,5 %)"),
+            f"${res.npv_equity:,.0f}",
+        )
     with c4:
-        irr_label = f"{res.irr_equity * 100:.2f}%" if res.irr_equity is not None else "N/A"
-        st.metric("Equity IRR", irr_label)
+        irr_label = f"{res.irr_equity * 100:.2f}%" if res.irr_equity is not None else _t("N/A", "S.O.")
+        st.metric(_t("Equity IRR", "TRI Fonds Propres"), irr_label)
 
+    # Covenant / Bankability row
     b1, b2, b3 = st.columns(3)
     with b1:
+        status_map_fr = {
+            "Likely bankable": "Probablement bancable",
+            "Not bankable": "Non bancable",
+        }
+        status_text = res.dscr_status
+        if is_fr:
+            if status_text in status_map_fr:
+                status_text = status_map_fr[status_text]
+            elif status_text.startswith("Borderline"):
+                status_text = "Limite / Nécessite un coussin de covenant"
+
         if res.dscr_status == "Likely bankable":
-            st.success(res.dscr_status)
+            st.success(status_text)
         elif res.dscr_status.startswith("Borderline"):
-            st.warning(res.dscr_status)
+            st.warning(status_text)
         else:
-            st.error(res.dscr_status)
+            st.error(status_text)
     with b2:
-        dscr_label = f"{res.min_dscr:.2f}x" if res.min_dscr is not None else "N/A"
-        st.metric("Min DSCR", dscr_label)
+        dscr_label = f"{res.min_dscr:.2f}x" if res.min_dscr is not None else _t("N/A", "S.O.")
+        st.metric(_t("Min DSCR", "DSCR min."), dscr_label)
     with b3:
-        llcr_label = f"{res.llcr:.2f}x" if res.llcr is not None else "N/A"
+        llcr_label = f"{res.llcr:.2f}x" if res.llcr is not None else _t("N/A", "S.O.")
         st.metric("LLCR", llcr_label)
+
+    # Annual Cash Flow & DSCR Chart
+    st.markdown(f"### {_t('Annual Cash Flow & DSCR Profile', 'Flux de trésorerie annuels et profil DSCR')}")
+    cf_series = (
+        getattr(res, "equity_cash_flows", None)
+        or getattr(res, "cash_flows", None)
+        or getattr(res, "annual_cfads", None)
+        or getattr(res, "cfads", None)
+    )
+    dscr_series = getattr(res, "dscr_series", None) or getattr(res, "annual_dscr", None)
+
+    if cf_series:
+        years = list(range(len(cf_series)))
+        chart_df = pd.DataFrame(
+            {
+                _t("Year", "Année"): years,
+                _t("Cash Flow ($)", "Flux de trésorerie ($)"): cf_series,
+            }
+        ).set_index(_t("Year", "Année"))
+        st.bar_chart(chart_df)
+
+    if dscr_series:
+        dscr_years = list(range(1, len(dscr_series) + 1))
+        dscr_df = pd.DataFrame(
+            {
+                _t("Year", "Année"): dscr_years,
+                "DSCR (x)": dscr_series,
+            }
+        ).set_index(_t("Year", "Année"))
+        st.line_chart(dscr_df)
+
+    if not cf_series and not dscr_series:
+        # Fallback: show any numeric summary dataframe so the chart section is always informative
+        st.caption(
+            _t(
+                "Note: Add cash-flow/DSCR series fields to infra_model.py to plot full annual curves.",
+                "Note : Ajoutez les séries de flux/DSCR dans infra_model.py pour tracer les courbes annuelles.",
+            )
+        )
 
     st.stop()
 
