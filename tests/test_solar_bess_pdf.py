@@ -77,3 +77,20 @@ def test_generate_solar_bess_pdf_handles_missing_metrics_and_empty_series():
         dscr_series=None,
     )
     assert bytes(pdf_fr).startswith(b"%PDF-")
+
+
+def test_build_base_vs_downside_rows_en_and_fr():
+    from types import SimpleNamespace
+    from solar_bess_pdf import build_base_vs_downside_rows
+
+    base = SimpleNamespace(npv_equity=10_000_000.0, irr_equity=0.14, min_dscr=1.40, llcr=1.55)
+    down = SimpleNamespace(npv_equity=4_000_000.0, irr_equity=0.09, min_dscr=1.12, llcr=1.25)
+
+    en_labels, en_rows = build_base_vs_downside_rows(base, down, is_fr=False)
+    assert en_labels["base"] == "Base Case"
+    assert len(en_rows) == 4
+    assert en_rows[0][3] == "-6,000,000"
+
+    fr_labels, fr_rows = build_base_vs_downside_rows(base, None, is_fr=True)
+    assert fr_labels["base"] == "Cas de base"
+    assert fr_rows[0][2] == "N/D"

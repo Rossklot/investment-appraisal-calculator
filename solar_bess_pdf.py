@@ -201,3 +201,41 @@ def generate_solar_bess_pdf(
 
     doc.build(story)
     return buf.getvalue()
+
+
+def build_base_vs_downside_rows(base_res, downside_res=None, is_fr=False):
+    """Build EN/FR comparison rows for Base Case vs. Downside (-15% Rev)."""
+    labels = {
+        "metric": "Indicateur" if is_fr else "Metric",
+        "base": "Cas de base" if is_fr else "Base Case",
+        "downside": "Scénario défavorable (-15 % rev.)" if is_fr else "Downside (-15% Rev)",
+        "delta": "Écart" if is_fr else "Delta",
+        "npv": "VAN capitaux propres" if is_fr else "Equity NPV",
+        "irr": "TRI capitaux propres" if is_fr else "Equity IRR",
+        "dscr": "DSCR min." if is_fr else "Min. DSCR",
+        "llcr": "LLCR" if is_fr else "LLCR",
+        "na": "N/D" if is_fr else "N/A",
+    }
+    fields = [
+        ("npv_equity", labels["npv"], "currency"),
+        ("irr_equity", labels["irr"], "pct"),
+        ("min_dscr", labels["dscr"], "mult"),
+        ("llcr", labels["llcr"], "mult"),
+    ]
+    rows = []
+    for attr, title, kind in fields:
+        b_val = getattr(base_res, attr, None)
+        d_val = getattr(downside_res, attr, None) if downside_res is not None else None
+        if isinstance(b_val, (int, float)) and isinstance(d_val, (int, float)):
+            diff = d_val - b_val
+            if kind == "pct":
+                delta_str = f"{diff * 100:+.2f} pp"
+            elif kind == "mult":
+                delta_str = f"{diff:+.2f}x"
+            else:
+                delta_str = f"{diff:+,.0f}"
+        else:
+            delta_str = labels["na"]
+        fmt = lambda v: labels["na"] if not isinstance(v, (int, float)) else (f"{v * 100:.2f}%" if kind == "pct" else (f"{v:.2f}x" if kind == "mult" else f"{v:,.0f}"))
+        rows.append((title, fmt(b_val), fmt(d_val), delta_str))
+    return labels, rows
