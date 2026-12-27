@@ -731,7 +731,7 @@ if is_infra_preset(active_preset_key):
         )
     )
 
-    # Interactive sliders in an expander or clean top row
+    # Interactive sliders mapped directly to SolarBessInputs fields
     with st.expander(
         _t("Adjust Key Assumptions (Live Stress Test)", "Ajuster les hypothèses clés (Test de résistance en direct)"),
         expanded=True,
@@ -746,52 +746,55 @@ if is_infra_preset(active_preset_key):
                 step=1,
                 key=f"infra_rev_stress_{active_preset_key}",
             )
-            debt_rate_pct = st.slider(
-                _t("Senior Debt Interest Rate (%)", "Taux d'intérêt de la dette senior (%)"),
-                min_value=2.0,
-                max_value=12.0,
-                value=6.0,
-                step=0.25,
-                key=f"infra_debt_rate_{active_preset_key}",
+            annual_opex_m = st.slider(
+                _t("Year 1 OpEx ($M)", "OpEx Année 1 (M$)"),
+                min_value=0.50,
+                max_value=3.00,
+                value=1.55,
+                step=0.05,
+                key=f"infra_opex_{active_preset_key}",
+            )
+            degradation_pct = st.slider(
+                _t("Annual Degradation (%)", "Dégradation annuelle (%)"),
+                min_value=0.0,
+                max_value=2.0,
+                value=0.5,
+                step=0.1,
+                key=f"infra_degrad_{active_preset_key}",
             )
         with s2:
-            leverage_pct = st.slider(
-                _t("Debt Leverage / Gearing (%)", "Effet de levier / Dette (%)"),
-                min_value=0,
-                max_value=85,
-                value=70,
-                step=5,
-                key=f"infra_leverage_{active_preset_key}",
+            opex_esc_pct = st.slider(
+                _t("OpEx Escalation (%/yr)", "Indexation OpEx (%/an)"),
+                min_value=0.0,
+                max_value=5.0,
+                value=2.0,
+                step=0.25,
+                key=f"infra_opex_esc_{active_preset_key}",
             )
-            capex_m = st.slider(
-                _t("Total CapEx ($M)", "Investissement total — CapEx (M$)"),
-                min_value=30.0,
-                max_value=120.0,
-                value=65.0,
-                step=1.0,
-                key=f"infra_capex_{active_preset_key}",
+            tax_rate_pct = st.slider(
+                _t("Corporate Tax Rate (%)", "Taux d'imposition (%)"),
+                min_value=0.0,
+                max_value=40.0,
+                value=26.5,
+                step=0.5,
+                key=f"infra_tax_{active_preset_key}",
             )
 
-    # Build SolarBessInputs safely using only fields defined on the dataclass
-    valid_fields = {f.name for f in dataclasses.fields(SolarBessInputs)} if dataclasses.is_dataclass(SolarBessInputs) else set()
-    candidate_kwargs = {
-        "revenue_stress_pct": rev_stress_pct / 100.0,
-        "debt_rate": debt_rate_pct / 100.0,
-        "interest_rate": debt_rate_pct / 100.0,
-        "leverage_pct": leverage_pct / 100.0,
-        "debt_ratio": leverage_pct / 100.0,
-        "debt_pct": leverage_pct / 100.0,
-        "capex": capex_m * 1_000_000.0,
-        "total_capex": capex_m * 1_000_000.0,
-    }
-    model_kwargs = {k: v for k, v in candidate_kwargs.items() if k in valid_fields}
-    res = run_solar_bess_model(SolarBessInputs(**model_kwargs))
+    res = run_solar_bess_model(
+        SolarBessInputs(
+            revenue_stress_pct=rev_stress_pct / 100.0,
+            annual_opex_y1=annual_opex_m * 1_000_000.0,
+            degradation_rate=degradation_pct / 100.0,
+            opex_escalation=opex_esc_pct / 100.0,
+            tax_rate=tax_rate_pct / 100.0,
+        )
+    )
 
     # Top KPI row
     c1, c2, c3, c4 = st.columns(4)
     with c1:
         st.metric(
-            _t(f"Senior Debt ({leverage_pct}%)", f"Dette senior ({leverage_pct} %)"),
+            _t("Senior Debt (70%)", "Dette senior (70 %)"),
             f"${res.loan_amount:,.0f}",
         )
     with c2:
