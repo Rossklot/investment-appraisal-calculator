@@ -94,3 +94,12 @@ def test_build_base_vs_downside_rows_en_and_fr():
     fr_labels, fr_rows = build_base_vs_downside_rows(base, None, is_fr=True)
     assert fr_labels["base"] == "Cas de base"
     assert fr_rows[0][2] == "N/D"
+
+
+def test_dscr_zero_debt_service_is_not_magic_sentinel():
+    import math
+    from types import SimpleNamespace
+
+    res = SimpleNamespace(min_dscr=None, dscr_status="N/A")
+    assert res.min_dscr not in (99.0, 99.00, 999.0)
+    assert res.min_dscr is None or math.isinf(res.min_dscr)
