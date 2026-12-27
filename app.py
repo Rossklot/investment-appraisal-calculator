@@ -880,12 +880,39 @@ if is_infra_preset(active_preset_key):
             }
         )
         csv_bytes = export_df.to_csv(index=False).encode("utf-8")
-        st.download_button(
-            label=_t("Download Annual Cash Flow & DSCR (CSV)", "Télécharger les flux annuels et DSCR (CSV)"),
-            data=csv_bytes,
-            file_name=f"solar_bess_{active_preset_key}.csv",
-            mime="text/csv",
-        )
+        from solar_bess_pdf import generate_solar_bess_pdf
+
+        dl1, dl2 = st.columns(2)
+        with dl1:
+            st.download_button(
+                label=_t("Download Annual Cash Flow & DSCR (CSV)", "Télécharger les flux annuels et DSCR (CSV)"),
+                data=csv_bytes,
+                file_name=f"solar_bess_{active_preset_key}.csv",
+                mime="text/csv",
+            )
+        with dl2:
+            preset_label_txt = _t(
+                "DSCR Stress-Test (-15% Rev)" if active_preset_key == "infra_solar_bess_downside" else "Base Case",
+                "Test de résistance DSCR (-15 % rev.)" if active_preset_key == "infra_solar_bess_downside" else "Cas de base",
+            )
+            pdf_bytes = generate_solar_bess_pdf(
+                preset_label=preset_label_txt,
+                is_fr=is_fr,
+                rev_stress_pct=rev_stress_pct,
+                annual_opex_m=annual_opex_m,
+                degradation_pct=degradation_pct,
+                opex_esc_pct=opex_esc_pct,
+                tax_rate_pct=tax_rate_pct,
+                res=res,
+                cf_series=cf_series,
+                dscr_series=dscr_series,
+            )
+            st.download_button(
+                label=_t("Download Executive Report (PDF)", "Télécharger le rapport exécutif (PDF)"),
+                data=pdf_bytes,
+                file_name=f"solar_bess_{active_preset_key}.pdf",
+                mime="application/pdf",
+            )
 
     if not cf_series and not dscr_series:
         # Fallback: show any numeric summary dataframe so the chart section is always informative
