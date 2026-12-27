@@ -879,6 +879,15 @@ if is_infra_preset(active_preset_key):
                 _t("Covenant (1.20x)", "Covenant (1,20x)"): [None if y == 0 else 1.20 for y in export_years],
             }
         )
+        with st.expander(
+            _t(
+                "View Annual Cash Flow & DSCR Table (Years 0-20)",
+                "Voir le tableau annuel Flux & DSCR (Années 0-20)",
+            ),
+            expanded=True,
+        ):
+            st.dataframe(export_df, use_container_width=True, hide_index=True)
+
         csv_bytes = export_df.to_csv(index=False).encode("utf-8")
         from solar_bess_pdf import generate_solar_bess_pdf
 
