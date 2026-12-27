@@ -1512,3 +1512,5 @@ st.sidebar.code(share_url, language="text")
 st.sidebar.caption(t["share_caption"])
 st.sidebar.markdown("---")
 st.sidebar.markdown(t["feedback_text"])
+from ui_footer import render_support_footer
+render_support_footer(is_fr=locals().get("is_fr", False), location="main")
