@@ -837,13 +837,8 @@ if is_infra_preset(active_preset_key):
 
     # Annual Cash Flow & DSCR Chart
     st.markdown(f"### {_t('Annual Cash Flow & DSCR Profile', 'Flux de trésorerie annuels et profil DSCR')}")
-    cf_series = (
-        getattr(res, "equity_cash_flows", None)
-        or getattr(res, "cash_flows", None)
-        or getattr(res, "annual_cfads", None)
-        or getattr(res, "cfads", None)
-    )
-    dscr_series = getattr(res, "dscr_series", None) or getattr(res, "annual_dscr", None)
+    cf_series = getattr(res, "cash_flows_equity", None)
+    dscr_series = getattr(res, "dscr_by_year", None)
 
     if cf_series:
         years = list(range(len(cf_series)))
