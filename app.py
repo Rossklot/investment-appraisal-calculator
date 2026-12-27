@@ -12,7 +12,8 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-
+from infra_model import SolarBessInputs, run_solar_bess_model
+from url_hydration import hydrate_state_from_query, is_infra_preset
 from deal_structuring import (
     apply_royalty_and_tax_waterfall,
     build_grace_period_debt_schedule,
@@ -484,6 +485,9 @@ def generate_pdf_report(
 
 st.set_page_config(page_title="Investment Appraisal Tool", layout="wide")
 
+# Run ONCE before instantiating any sidebar or main-panel widgets
+active_preset_key = hydrate_state_from_query(st.session_state, st.query_params)
+
 INFRA_PRESETS = {
     "infra_solar_bess": {
         "capex": 65_000_000.0,
@@ -496,6 +500,7 @@ INFRA_PRESETS = {
         "loan_term": 18,
         "salvage_value": 10_000_000.0,
     },
+
     "infra_solar_bess_downside": {
         "capex": 65_000_000.0,
         "annual_revenue": 7_392_000.0,
@@ -702,6 +707,39 @@ else:
     annual_debt_service = 0.0
 
 _is_mining_preset = bool(selected_scenario.get("is_mining", False))
+if is_infra_preset(active_preset_key):
+    stress = -0.15 if active_preset_key == "infra_solar_bess_downside" else 0.0
+    res = run_solar_bess_model(SolarBessInputs(revenue_stress_pct=stress))
+
+    st.subheader("50 MW / 100 MWh Solar + BESS — Project Finance View")
+    c1, c2, c3, c4 = st.columns(4)
+    with c1:
+        st.metric("Senior Debt (70%)", f"${res.loan_amount:,.0f}")
+    with c2:
+        st.metric("Annual Debt Service", f"${res.annual_debt_service:,.0f}")
+    with c3:
+        st.metric("Equity NPV (10.5%)", f"${res.npv_equity:,.0f}")
+    with c4:
+        irr_label = f"{res.irr_equity * 100:.2f}%" if res.irr_equity is not None else "N/A"
+        st.metric("Equity IRR", irr_label)
+
+    b1, b2, b3 = st.columns(3)
+    with b1:
+        if res.dscr_status == "Likely bankable":
+            st.success(res.dscr_status)
+        elif res.dscr_status.startswith("Borderline"):
+            st.warning(res.dscr_status)
+        else:
+            st.error(res.dscr_status)
+    with b2:
+        dscr_label = f"{res.min_dscr:.2f}x" if res.min_dscr is not None else "N/A"
+        st.metric("Min DSCR", dscr_label)
+    with b3:
+        llcr_label = f"{res.llcr:.2f}x" if res.llcr is not None else "N/A"
+        st.metric("LLCR", llcr_label)
+
+    st.stop()
+
 use_mining_template = st.toggle(
     "⛏️ Guided Junior Mining Template Mode" if lang == "EN" else "⛏️ Mode Modèle Minier Guidé",
     value=_is_mining_preset,
