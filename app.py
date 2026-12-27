@@ -879,6 +879,70 @@ if is_infra_preset(active_preset_key):
                 _t("Covenant (1.20x)", "Covenant (1,20x)"): [None if y == 0 else 1.20 for y in export_years],
             }
         )
+        # Compact Base Case (0% Rev Stress) vs. Downside (-15% Rev Stress) comparison
+        base_res = run_solar_bess_model(
+            SolarBessInputs(
+                revenue_stress_pct=0.0,
+                annual_opex_y1=annual_opex_m * 1_000_000.0,
+                degradation_rate=degradation_pct / 100.0,
+                opex_escalation=opex_esc_pct / 100.0,
+                tax_rate=tax_rate_pct / 100.0,
+            )
+        )
+        down_res = run_solar_bess_model(
+            SolarBessInputs(
+                revenue_stress_pct=-0.15,
+                annual_opex_y1=annual_opex_m * 1_000_000.0,
+                degradation_rate=degradation_pct / 100.0,
+                opex_escalation=opex_esc_pct / 100.0,
+                tax_rate=tax_rate_pct / 100.0,
+            )
+        )
+
+        def _fmt_status(status: str) -> str:
+            if not is_fr:
+                return status
+            if status == "Likely bankable":
+                return "Probablement bancable"
+            if status == "Not bankable":
+                return "Non bancable"
+            if status.startswith("Borderline"):
+                return "Limite / Covenant serré"
+            return status
+
+        comp_df = pd.DataFrame(
+            {
+                _t("Metric", "Indicateur"): [
+                    _t("Equity NPV (10.5%)", "VAN Fonds Propres (10,5 %)"),
+                    _t("Equity IRR", "TRI Fonds Propres"),
+                    _t("Min DSCR", "DSCR min."),
+                    "LLCR",
+                    _t("Bankability Status", "Statut de bancabilité"),
+                ],
+                _t("Base Case (0%)", "Cas de base (0 %)"): [
+                    f"${base_res.npv_equity:,.0f}",
+                    f"{base_res.irr_equity * 100:.2f}%" if base_res.irr_equity is not None else _t("N/A", "S.O."),
+                    f"{base_res.min_dscr:.2f}x" if base_res.min_dscr is not None else _t("N/A", "S.O."),
+                    f"{base_res.llcr:.2f}x" if base_res.llcr is not None else _t("N/A", "S.O."),
+                    _fmt_status(base_res.dscr_status),
+                ],
+                _t("Downside (-15% Rev)", "Baisse (-15 % rev.)"): [
+                    f"${down_res.npv_equity:,.0f}",
+                    f"{down_res.irr_equity * 100:.2f}%" if down_res.irr_equity is not None else _t("N/A", "S.O."),
+                    f"{down_res.min_dscr:.2f}x" if down_res.min_dscr is not None else _t("N/A", "S.O."),
+                    f"{down_res.llcr:.2f}x" if down_res.llcr is not None else _t("N/A", "S.O."),
+                    _fmt_status(down_res.dscr_status),
+                ],
+            }
+        )
+        st.subheader(
+            _t(
+                "Base Case vs. Downside (-15% Rev) Comparison",
+                "Comparaison Cas de base vs. Baisse (-15 % rev.)",
+            )
+        )
+        st.dataframe(comp_df, use_container_width=True, hide_index=True)
+
         with st.expander(
             _t(
                 "View Annual Cash Flow & DSCR Table (Years 0-20)",
