@@ -707,6 +707,13 @@ else:
     annual_debt_service = 0.0
 
 _is_mining_preset = bool(selected_scenario.get("is_mining", False))
+if "DSCR Stress-Test" in selected_preset_key:
+    active_preset_key = "infra_solar_bess_downside"
+elif "50 MW Solar + BESS" in selected_preset_key:
+    active_preset_key = "infra_solar_bess_base"
+else:
+    active_preset_key = selected_preset_key
+
 if is_infra_preset(active_preset_key):
     stress = -0.15 if active_preset_key == "infra_solar_bess_downside" else 0.0
     res = run_solar_bess_model(SolarBessInputs(revenue_stress_pct=stress))
