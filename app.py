@@ -852,13 +852,37 @@ if is_infra_preset(active_preset_key):
 
     if dscr_series:
         dscr_years = list(range(1, len(dscr_series) + 1))
+        covenant_label = _t("Covenant (1.20x)", "Covenant (1,20x)")
         dscr_df = pd.DataFrame(
             {
                 _t("Year", "Année"): dscr_years,
                 "DSCR (x)": dscr_series,
+                covenant_label: [1.20] * len(dscr_series),
             }
         ).set_index(_t("Year", "Année"))
         st.line_chart(dscr_df)
+
+    # Downloadable CSV export for annual Equity Cash Flow & DSCR
+    if cf_series or dscr_series:
+        max_len = max(len(cf_series or []), (len(dscr_series or []) + 1) if dscr_series else 0)
+        export_years = list(range(max_len))
+        export_cf = (list(cf_series) + [None] * max_len)[:max_len] if cf_series else [None] * max_len
+        export_dscr = ([None] + list(dscr_series) + [None] * max_len)[:max_len] if dscr_series else [None] * max_len
+        export_df = pd.DataFrame(
+            {
+                _t("Year", "Année"): export_years,
+                _t("Equity Cash Flow ($)", "Flux Fonds Propres ($)"): export_cf,
+                "DSCR (x)": export_dscr,
+                _t("Covenant (1.20x)", "Covenant (1,20x)"): [None if y == 0 else 1.20 for y in export_years],
+            }
+        )
+        csv_bytes = export_df.to_csv(index=False).encode("utf-8")
+        st.download_button(
+            label=_t("Download Annual Cash Flow & DSCR (CSV)", "Télécharger les flux annuels et DSCR (CSV)"),
+            data=csv_bytes,
+            file_name=f"solar_bess_{active_preset_key}.csv",
+            mime="text/csv",
+        )
 
     if not cf_series and not dscr_series:
         # Fallback: show any numeric summary dataframe so the chart section is always informative
