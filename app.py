@@ -13,7 +13,6 @@ from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from infra_model import SolarBessInputs, run_solar_bess_model
-from url_hydration import hydrate_state_from_query, is_infra_preset
 from deal_structuring import (
     apply_royalty_and_tax_waterfall,
     build_grace_period_debt_schedule,

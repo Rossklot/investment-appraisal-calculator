@@ -1,33 +1,43 @@
-from url_hydration import hydrate_state_from_query, is_infra_preset, resolve_preset_key
+from startup_hydration import CANONICAL_PRESETS, hydrate_startup_state
 
 
-def test_resolve_preset_supports_preset_and_legacy_scenario():
-    assert resolve_preset_key({"preset": "infra_solar_bess_downside"}) == "infra_solar_bess_downside"
-    assert resolve_preset_key({"preset": "infra_solar_bess"}) == "infra_solar_bess_base"
-    assert (
-        resolve_preset_key({"scenario": "⚡ 50 MW Solar + BESS (Base Case)"})
-        == "infra_solar_bess_base"
+def test_hydrate_startup_state_resolves_infra_downside():
+    state = {}
+    calls = []
+    preset = hydrate_startup_state(
+        {"preset": "infra_solar_bess_downside"},
+        state,
+        apply_preset_fn=lambda key, s: calls.append(key),
     )
+    assert preset == "infra_solar_bess_downside"
+    assert state["selected_preset_key"] == "infra_solar_bess_downside"
+    assert state["guided_mining_template_mode"] is False
+    assert state["audience_view"] == "Lender / Credit"
+    assert calls == ["infra_solar_bess_downside"]
 
 
-def test_infra_preset_disables_mining_template():
-    state = {"use_mining_template": True}
-    key = hydrate_state_from_query(
-        state, {"preset": "infra_solar_bess_downside", "lang": "fr", "currency": "$"}
-    )
-    assert key == "infra_solar_bess_downside"
-    assert is_infra_preset(key) is True
-    assert state["use_mining_template"] is False
-    assert state["lang"] == "fr"
-    assert state["_url_hydrated"] is True
+def test_hydrate_startup_state_falls_back_to_junior_mining():
+    state = {}
+    preset = hydrate_startup_state({"preset": "unknown_preset"}, state)
+    assert preset == "junior_mining"
+    assert state["selected_preset_key"] == "junior_mining"
+    assert state["_startup_hydrated"] is True
 
 
 def test_hydration_runs_only_once():
-    state = {"use_mining_template": True}
-    hydrate_state_from_query(state, {"preset": "infra_solar_bess_base", "lang": "en"})
-    # User switches manually in UI
-    state["active_preset_key"] = "junior_gold"
-    # Second rerun should NOT overwrite user choice
-    hydrate_state_from_query(state, {"preset": "infra_solar_bess_downside", "lang": "fr"})
-    assert state["active_preset_key"] == "junior_gold"
-    assert state["lang"] == "en"
+    state = {}
+    calls = []
+    first = hydrate_startup_state(
+        {"preset": "infra_solar_bess"},
+        state,
+        apply_preset_fn=lambda key, s: calls.append(key),
+    )
+    second = hydrate_startup_state(
+        {"preset": "junior_mining"},
+        state,
+        apply_preset_fn=lambda key, s: calls.append(key),
+    )
+    assert first == "infra_solar_bess"
+    assert second == "infra_solar_bess"
+    assert calls == ["infra_solar_bess"]
+    assert "junior_mining" in CANONICAL_PRESETS
