@@ -1325,7 +1325,9 @@ with b1:
         st.warning(f"⚠️ {_status}")
     else:
         st.error(f"🚨 {_status}")
-b2.metric("Minimum DSCR", f"{bankability['min_dscr']:.2f}x")
+_min_dscr = bankability.get('min_dscr') if isinstance(bankability, dict) else None
+_dscr_display = f'{_min_dscr:.2f}x' if isinstance(_min_dscr, (int, float)) else 'N/A'
+b2.metric(_t('Minimum DSCR', 'RSCD minimum'), _dscr_display)
 b3.metric("LLCR", f"{bankability['llcr']:.2f}x" if not np.isnan(bankability["llcr"]) else "N/A")
 b4.metric("Equity Payback", f"{bankability['payback_year']:.1f} yrs" if bankability["payback_year"] is not None else "Unrecovered")
 
