@@ -484,6 +484,9 @@ def generate_pdf_report(
 
 
 st.set_page_config(page_title="Investment Appraisal Tool", layout="wide")
+from startup_hydration import hydrate_startup_state
+
+selected_preset_key = hydrate_startup_state(st.query_params, st.session_state)
 
 # Run ONCE before instantiating any sidebar or main-panel widgets
 active_preset_key = hydrate_state_from_query(st.session_state, st.query_params)
