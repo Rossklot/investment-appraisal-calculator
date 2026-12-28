@@ -63,3 +63,30 @@ def test_evaluate_bankability_zero_debt_service_returns_none():
         interest_rate=0.0,
     )
     assert result["min_dscr"] is None
+
+
+def test_tornado_zero_shock_matches_base_npv():
+    """With shock_pct=0.0, tornado sensitivity outputs must not drift from base_npv."""
+    # Exact NPV of [-5M, 1.5M * 5] discounted at 10%
+    base_npv = -5_000_000.0 + sum(1_500_000.0 / (1.10 ** t) for t in range(1, 6))
+    result = di.run_tornado_analysis(
+        use_mining_template=False,
+        base_npv=base_npv,
+        base_irr=0.18,
+        hurdle_rate=0.10,
+        cash_flows=[1_500_000.0] * 5,
+        total_initial_outlay=5_000_000.0,
+        debt_schedule=[0.0] * 5,
+        shock_pct=0.0,
+    )
+    assert result is not None
+    # Handle DataFrame or list-of-dicts return shapes
+    if hasattr(result, "to_dict"):
+        rows = result.to_dict(orient="records")
+    else:
+        rows = list(result)
+    assert len(rows) > 0
+    for row in rows:
+        for k, v in row.items():
+            if "npv" in str(k).lower() and isinstance(v, (int, float)):
+                assert abs(v - base_npv) < 1e-6 or abs(v) < 1e-6
