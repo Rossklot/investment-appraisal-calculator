@@ -1456,7 +1456,7 @@ excel_summary_rows = [
     ("Valuation", "Initial Capital Outlay", f"{currency_symbol}{total_initial_outlay:,.2f}"),
     ("Valuation", "Net Present Value (NPV)", f"{currency_symbol}{npv:,.2f}"),
     ("Valuation", "Internal Rate of Return (IRR)", f"{irr * 100:.2f}%" if irr is not None and not np.isnan(irr) else "N/A"),
-    ("Bankability", "Minimum DSCR", f"{bankability['min_dscr']:.2f}x"),
+    ("Bankability", _t("Minimum DSCR", "RSCD minimum"), f"{bankability['min_dscr']:.2f}x" if isinstance(bankability, dict) and isinstance(bankability.get('min_dscr'), (int, float)) else 'N/A'),
     ("Bankability", "Covenant Assessment", str(bankability["status"])),
 ]
 snapshots_export_df = pd.DataFrame(st.session_state.deal_snapshots) if st.session_state.deal_snapshots else None
