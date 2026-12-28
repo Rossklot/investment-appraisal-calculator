@@ -318,7 +318,7 @@ def evaluate_bankability(
     elif min_dscr >= 1.25:
         reasons_warn.append(f"Tight Minimum DSCR of **{min_dscr:.2f}x** (within 1.25x–1.35x threshold; Debt Service Reserve Account likely required).")
     else:
-        reasons_fail.append(f"Minimum DSCR of **{min_dscr:.2f}x** breaches the 1.25x senior-debt floor (avg DSCR: {avg_dscr:.2f}x).")
+        reasons_fail.append(f"Minimum DSCR of **{min_dscr:.2f}x** breaches the 1.25x senior-debt floor (avg DSCR: {"N/A" if avg_dscr is None else f"{avg_dscr:.2f}x"}).")
 
     if loan_amount > 0:
         disc_r = interest_rate if interest_rate > 0 else hurdle_rate
@@ -365,7 +365,7 @@ def evaluate_bankability(
     if len(reasons_fail) == 0 and len(reasons_warn) <= 1:
         status = "Likely bankable"
         badge = "success"
-    elif len(reasons_fail) <= 1 and npv > 0 and min_dscr >= 1.10:
+    elif len(reasons_fail) <= 1 and npv > 0 and (min_dscr is None or min_dscr >= 1.10):
         status = "Borderline"
         badge = "warning"
     else:

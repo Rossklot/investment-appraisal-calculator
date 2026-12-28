@@ -48,3 +48,18 @@ def test_startup_hydration_is_idempotent():
     state = {"selected_preset_key": "infra_solar_bess_downside", "_startup_hydrated": True}
     chosen = hydrate_startup_state({"preset": "junior_mining"}, state)
     assert chosen == "infra_solar_bess_downside"
+
+
+def test_evaluate_bankability_zero_debt_service_returns_none():
+    """Zero debt service must return min_dscr=None without crashing formatting or guards."""
+    result = di.evaluate_bankability(
+        npv=1_000_000.0,
+        irr=0.18,
+        hurdle_rate=0.10,
+        loan_amount=0.0,
+        total_initial_outlay=5_000_000.0,
+        cash_flows=[2_000_000.0, 2_000_000.0, 2_000_000.0],
+        debt_schedule=[0.0, 0.0, 0.0],
+        interest_rate=0.0,
+    )
+    assert result["min_dscr"] is None
