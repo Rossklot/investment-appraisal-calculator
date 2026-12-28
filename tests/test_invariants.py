@@ -1,0 +1,50 @@
+import inspect
+import pytest
+
+import decision_intelligence as di
+from startup_hydration import hydrate_startup_state
+
+
+@pytest.mark.parametrize("bad_sentinel", ["99.0", "99.00", "999.0"])
+def test_no_magic_dscr_sentinels_in_decision_intelligence(bad_sentinel):
+    """Guard against re-introducing magic DSCR fallback sentinels in the engine."""
+    src = inspect.getsource(di)
+    assert f"else {bad_sentinel}" not in src
+    assert f", {bad_sentinel})" not in src
+
+
+@pytest.mark.parametrize("param_name", ["preset", "scenario"])
+@pytest.mark.parametrize(
+    "raw_value,expected_key",
+    [
+        ("infra_solar_bess", "infra_solar_bess"),
+        ("infra_solar_bess_downside", "infra_solar_bess_downside"),
+        ("solar_bess", "infra_solar_bess"),
+        ("50mw_solar_bess", "infra_solar_bess"),
+    ],
+)
+def test_infra_presets_hydrate_and_bypass_mining_template(param_name, raw_value, expected_key):
+    """Infra presets must map cleanly and lock out Guided Junior Mining Template Mode."""
+    state = {"guided_mining_template_mode": True}
+    chosen = hydrate_startup_state({param_name: raw_value}, state)
+
+    assert chosen == expected_key
+    assert state["selected_preset_key"] == expected_key
+    assert state["guided_mining_template_mode"] is False
+    assert state["audience_view"] == "Lender / Credit"
+    assert state["_startup_hydrated"] is True
+
+
+def test_unknown_preset_falls_back_safely():
+    """Unrecognized query params should fall back safely instead of raising."""
+    state = {}
+    chosen = hydrate_startup_state({"preset": "nonexistent_preset"}, state)
+    assert chosen == "junior_mining"
+    assert state["selected_preset_key"] == "junior_mining"
+
+
+def test_startup_hydration_is_idempotent():
+    """Once hydrated, subsequent reruns must not overwrite the active preset."""
+    state = {"selected_preset_key": "infra_solar_bess_downside", "_startup_hydrated": True}
+    chosen = hydrate_startup_state({"preset": "junior_mining"}, state)
+    assert chosen == "infra_solar_bess_downside"

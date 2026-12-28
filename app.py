@@ -489,7 +489,7 @@ from startup_hydration import hydrate_startup_state
 selected_preset_key = hydrate_startup_state(st.query_params, st.session_state)
 
 # Run ONCE before instantiating any sidebar or main-panel widgets
-active_preset_key = hydrate_state_from_query(st.session_state, st.query_params)
+active_preset_key = selected_preset_key
 
 INFRA_PRESETS = {
     "infra_solar_bess": {

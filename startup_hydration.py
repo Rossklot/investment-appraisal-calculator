@@ -2,6 +2,7 @@ from typing import Callable, Mapping, MutableMapping
 
 CANONICAL_PRESETS: dict[str, str] = {
     "infra_solar_bess": "infra_solar_bess",
+    "infra_solar_bess_downside": "infra_solar_bess_downside",
     "solar_bess": "infra_solar_bess",
     "50mw_solar_bess": "infra_solar_bess",
     "junior_mining": "junior_mining",
