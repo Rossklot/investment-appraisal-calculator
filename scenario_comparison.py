@@ -58,7 +58,11 @@ def _build_case_metrics(
         "NPV": case_npv,
         "IRR (%)": float(case_irr * 100.0) if not np.isnan(case_irr) else np.nan,
         "Profitability Index": float(pi) if not np.isnan(pi) else np.nan,
-        "Min DSCR": float(bank["min_dscr"]) if not np.isnan(bank["min_dscr"]) else np.nan,
+        "Min DSCR": (
+    float(bank["min_dscr"])
+    if bank.get("min_dscr") is not None and not np.isnan(float(bank["min_dscr"]))
+    else np.nan
+),
         "LLCR": float(bank["llcr"]) if not np.isnan(bank["llcr"]) else np.nan,
         "Payback (Yrs)": float(bank["payback_year"]) if bank["payback_year"] is not None else np.nan,
         "Bankability": bank["status"],
