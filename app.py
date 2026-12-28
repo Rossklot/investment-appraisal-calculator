@@ -490,6 +490,10 @@ selected_preset_key = hydrate_startup_state(st.query_params, st.session_state)
 # Run ONCE before instantiating any sidebar or main-panel widgets
 active_preset_key = selected_preset_key
 
+def _t(en_text: str, fr_text: str) -> str:
+    lang = st.session_state.get('lang', 'en') if hasattr(st, 'session_state') else 'en'
+    return fr_text if str(lang).lower().startswith('fr') else en_text
+
 def is_infra_preset(preset_key) -> bool:
     return bool(preset_key and str(preset_key).startswith("infra_"))
 
