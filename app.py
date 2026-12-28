@@ -490,6 +490,10 @@ selected_preset_key = hydrate_startup_state(st.query_params, st.session_state)
 # Run ONCE before instantiating any sidebar or main-panel widgets
 active_preset_key = selected_preset_key
 
+def is_infra_preset(preset_key) -> bool:
+    return bool(preset_key and str(preset_key).startswith("infra_"))
+
+
 INFRA_PRESETS = {
     "infra_solar_bess": {
         "capex": 65_000_000.0,
