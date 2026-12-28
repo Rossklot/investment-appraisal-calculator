@@ -865,7 +865,46 @@ if is_infra_preset(active_preset_key):
                 covenant_label: [1.20] * len(dscr_series),
             }
         ).set_index(_t("Year", "Année"))
-        st.line_chart(dscr_df)
+        import plotly.graph_objects as go
+        from plotly.subplots import make_subplots
+
+        _cf_raw = list(cf_series or [])
+        _dscr_raw = list(dscr_series or [])
+        _n_years = max(len(_cf_raw), (len(_dscr_raw) + 1) if _dscr_raw else 0)
+        _years = list(range(_n_years))
+        _cf_aligned = ([_cf_raw[i] if i < len(_cf_raw) else None for i in range(_n_years)])
+        _dscr_aligned = (
+            ([None] + _dscr_raw + [None] * _n_years)[:_n_years]
+            if _dscr_raw
+            else [None] * _n_years
+        )
+
+        _fig = make_subplots(specs=[[{"secondary_y": True}]])
+        _fig.add_trace(
+            go.Bar(
+                x=_years,
+                y=_cf_aligned,
+                name=_t("Equity Cash Flow", "Flux de trésorerie (capitaux propres)"),
+            ),
+            secondary_y=False,
+        )
+        _fig.add_trace(
+            go.Scatter(
+                x=_years,
+                y=_dscr_aligned,
+                name="DSCR (x)",
+                mode="lines+markers",
+                connectgaps=False,
+            ),
+            secondary_y=True,
+        )
+        _fig.add_hline(y=1.20, line_dash="dash", secondary_y=True)
+        _fig.update_yaxes(
+            title_text=_t("Equity Cash Flow", "Capitaux propres"),
+            secondary_y=False,
+        )
+        _fig.update_yaxes(title_text="DSCR (x)", secondary_y=True)
+        st.plotly_chart(_fig, use_container_width=True)
 
     # Downloadable CSV export for annual Equity Cash Flow & DSCR
     if cf_series or dscr_series:
