@@ -67,7 +67,7 @@ def _eval_mining_metrics(
     npv = float(npf.npv(hurdle_rate, stream))
     irr = compute_robust_irr(stream, hurdle_rate)
     active_dscrs = [cf / ds for cf, ds in zip(op_cfs, debt_sched) if ds > 0]
-    min_dscr = float(min(active_dscrs)) if active_dscrs else 99.0
+    min_dscr = float(min(active_dscrs)) if active_dscrs else None
     return npv, irr, min_dscr
 
 
@@ -251,7 +251,7 @@ def run_monte_carlo(
         dscr_matrix = sim_op_cfs[:, active_mask] / ds_arr[active_mask]
         sim_min_dscrs = np.min(dscr_matrix, axis=1)
     else:
-        sim_min_dscrs = np.full(n_sims, 99.0)
+        sim_min_dscrs = np.full(n_sims, np.nan)
 
     # Vectorized Newton-Raphson IRR across all draws simultaneously
     r_est = np.full(n_sims, max(0.05, hurdle_rate), dtype=float)
@@ -308,8 +308,8 @@ def evaluate_bankability(
     reasons_fail = []
 
     active_dscrs = [cf / ds for cf, ds in zip(cash_flows, debt_schedule) if ds > 0 and cf > 0]
-    min_dscr = float(min(active_dscrs)) if active_dscrs else 99.0
-    avg_dscr = float(np.mean(active_dscrs)) if active_dscrs else 99.0
+    min_dscr = float(min(active_dscrs)) if active_dscrs else None
+    avg_dscr = float(np.mean(active_dscrs)) if active_dscrs else None
 
     if loan_amount <= 0:
         reasons_pass.append("All-equity capital structure (zero senior debt default risk).")
