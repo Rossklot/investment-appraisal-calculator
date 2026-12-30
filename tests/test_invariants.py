@@ -1,7 +1,9 @@
 import inspect
+import pandas as pd
 import pytest
 
 import decision_intelligence as di
+from scenario_comparison import generate_three_case_matrix
 from startup_hydration import hydrate_startup_state
 
 
@@ -63,6 +65,37 @@ def test_evaluate_bankability_zero_debt_service_returns_none():
         interest_rate=0.0,
     )
     assert result["min_dscr"] is None
+
+
+def test_evaluate_bankability_none_dscr_with_senior_debt_returns_na():
+    """Positive debt with no positive debt-covered CFs must not compare or format None."""
+    result = di.evaluate_bankability(
+        npv=-1_000_000.0,
+        irr=-0.05,
+        hurdle_rate=0.10,
+        loan_amount=5_000_000.0,
+        total_initial_outlay=6_000_000.0,
+        cash_flows=[0.0, 0.0, 0.0],
+        debt_schedule=[500_000.0, 500_000.0, 500_000.0],
+        interest_rate=0.08,
+    )
+    assert result["min_dscr"] is None
+    assert any("**N/A**" in reason for reason in result["reasons_fail"])
+
+
+def test_downside_stress_matrix_handles_none_dscr():
+    """The Downside Stress matrix must tolerate cash flows that produce no DSCR."""
+    matrix = generate_three_case_matrix(
+        use_mining_template=False,
+        base_cash_flows=[0.0, 0.0, 0.0],
+        total_initial_outlay=6_000_000.0,
+        hurdle_rate=0.10,
+        debt_schedule=[500_000.0, 500_000.0, 500_000.0],
+        loan_amount=5_000_000.0,
+        interest_rate=0.08,
+    )
+    downside = matrix.loc[matrix["Scenario"] == "Downside Stress"].iloc[0]
+    assert pd.isna(downside["Min DSCR"])
 
 
 def test_tornado_zero_shock_matches_base_npv():
