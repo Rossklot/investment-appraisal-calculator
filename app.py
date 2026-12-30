@@ -1139,12 +1139,18 @@ else:
             step=0.5,
             key=f"recovery_{selected_arch}",
         )
+        active_financing_basis = round(float(loan_amount) + float(initial_equity), 2)
+        active_template_loan_basis = round(float(loan_amount), 2)
+        template_capex_key = (
+            f"capex_{selected_arch}_{round(float(loan_amount), 2)}_"
+            f"{round(float(initial_equity), 2)}_{round(float(discount_fee_pct), 6)}"
+        )
         template_capex = st.number_input(
             "Initial CapEx ($)" if lang == "EN" else "CapEx Initial ($)",
             min_value=0.0,
-            value=float(defaults["capex"]),
+            value=active_financing_basis,
             step=1_000_000.0,
-            key=f"capex_{selected_arch}",
+            key=template_capex_key,
         )
 
     eff_grade = 0.0 if _is_solar_bess else grade_value
@@ -1179,22 +1185,25 @@ else:
         )
         st.session_state["mining_template_sig"] = current_sig
 
+    mining_editor_key = (
+        f"mining_schedule_editor_{selected_arch}_{int(template_capex)}_"
+        f"{int(commodity_price * 100)}_{int(eff_tonnes)}_{int(eff_grade * 100)}_"
+        f"{int(eff_recovery * 100)}_{int(eff_aisc * 100)}_{int(mine_life_years)}"
+    )
     edited_mining_df = st.data_editor(
         st.session_state["mining_base_df"],
         use_container_width=True,
         hide_index=True,
         num_rows="fixed",
         disabled=["Year"],
-        key="mining_schedule_editor",
+        key=mining_editor_key,
     )
 
-    sidebar_total_cap = max(1.0, loan_amount + initial_equity)
-    debt_ratio = min(1.0, max(0.0, loan_amount / sidebar_total_cap))
+    original_financing_basis = max(1.0, active_financing_basis)
+    original_loan_amount = active_template_loan_basis
+    debt_ratio = min(1.0, max(0.0, original_loan_amount / original_financing_basis))
     loan_amount = round(template_capex * debt_ratio, 2)
     initial_equity = round(template_capex - loan_amount, 2)
-    debt_ratio = loan_amount / sidebar_total_cap
-    loan_amount = template_capex * debt_ratio
-    initial_equity = template_capex * (1.0 - debt_ratio)
     if loan_amount > 0 and monthly_interest_rate > 0:
         annual_debt_service = float(-npf.pmt(monthly_interest_rate, total_months, loan_amount) * 12)
     elif loan_amount > 0:
@@ -1248,6 +1257,16 @@ else:
 
 st.markdown("---")
 st.subheader(t["results_header"])
+if use_mining_template:
+    st.caption(
+        "Active Template Funding: "
+        f"CapEx {template_capex:,.2f} | Loan {loan_amount:,.2f} | Equity {initial_equity:,.2f} | "
+        f"Fee {discount_fee_pct * 100:.2f}%"
+        if lang == "EN"
+        else "Financement actif du modèle : "
+        f"CapEx {template_capex:,.2f} | Dette {loan_amount:,.2f} | Fonds propres {initial_equity:,.2f} | "
+        f"Frais {discount_fee_pct * 100:.2f}%"
+    )
 m1, m2, m3, m4 = st.columns(4)
 m1.metric(t["annual_ds"], f"{currency_symbol}{annual_debt_service:,.2f}")
 m2.metric(t["net_outlay"], f"{currency_symbol}{total_initial_outlay:,.2f}")
@@ -1408,7 +1427,7 @@ with comp_tab1:
     up_price_pct = sc3.slider("Upside Price Shock (%)", 5, 40, 15, 5, key="p3_up_price")
     three_case_df = generate_three_case_matrix(
         use_mining_template=use_mining_template,
-        base_cash_flows=cash_flows,
+        base_cash_flows=net_cash_flows,
         total_initial_outlay=total_initial_outlay,
         hurdle_rate=hurdle_rate,
         debt_schedule=debt_schedule,
@@ -1421,6 +1440,7 @@ with comp_tab1:
         upside_price_shock=up_price_pct / 100.0,
         upside_opex_shock=-0.05,
         upside_capex_shock=-0.05,
+        operating_cash_flows=cash_flows,
     )
     st.dataframe(three_case_df, use_container_width=True, hide_index=True)
     st.plotly_chart(plot_scenario_comparison(three_case_df, currency_symbol=currency_symbol), use_container_width=True)

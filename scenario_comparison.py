@@ -26,19 +26,25 @@ def _build_case_metrics(
     debt_schedule,
     loan_amount,
     interest_rate,
+    bankability_cash_flows=None,
 ):
     """Computes standardized institutional appraisal metrics for a single cash-flow scenario."""
     stream = [-float(total_initial_outlay)] + [float(cf) for cf in cash_flows]
     case_npv = float(npf.npv(hurdle_rate, stream))
     case_irr = compute_robust_irr(stream, hurdle_rate=hurdle_rate)
 
+    active_bankability_cash_flows = (
+        list(bankability_cash_flows)
+        if bankability_cash_flows is not None
+        else list(cash_flows)
+    )
     bank = evaluate_bankability(
         npv=case_npv,
         irr=case_irr,
         hurdle_rate=hurdle_rate,
         loan_amount=loan_amount,
         total_initial_outlay=total_initial_outlay,
-        cash_flows=cash_flows,
+        cash_flows=active_bankability_cash_flows,
         debt_schedule=debt_schedule,
         interest_rate=interest_rate,
     )
@@ -84,6 +90,7 @@ def generate_three_case_matrix(
     upside_price_shock=0.15,
     upside_opex_shock=-0.05,
     upside_capex_shock=-0.05,
+    operating_cash_flows=None,
 ):
     """Generates Downside, Base Case, and Upside scenarios from current model parameters."""
     cases = []
@@ -162,6 +169,7 @@ def generate_three_case_matrix(
             debt_schedule=debt_schedule,
             loan_amount=loan_amount,
             interest_rate=interest_rate,
+            bankability_cash_flows=down_cfs,
         )
     )
     cases.append(
@@ -174,6 +182,11 @@ def generate_three_case_matrix(
             debt_schedule=debt_schedule,
             loan_amount=loan_amount,
             interest_rate=interest_rate,
+            bankability_cash_flows=(
+                list(operating_cash_flows)
+                if operating_cash_flows is not None
+                else list(base_cash_flows)
+            ),
         )
     )
     cases.append(
@@ -186,6 +199,7 @@ def generate_three_case_matrix(
             debt_schedule=debt_schedule,
             loan_amount=loan_amount,
             interest_rate=interest_rate,
+            bankability_cash_flows=up_cfs,
         )
     )
 
