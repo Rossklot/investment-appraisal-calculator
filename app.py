@@ -483,9 +483,18 @@ def generate_pdf_report(
 
 
 st.set_page_config(page_title="Investment Appraisal Tool", layout="wide")
-from startup_hydration import hydrate_startup_state
+from startup_hydration import (
+    hydrate_startup_state,
+    resolve_archetype_key,
+    resolve_preset_key,
+    resolve_scenario_name,
+)
 
-selected_preset_key = hydrate_startup_state(st.query_params, st.session_state)
+selected_preset_key = hydrate_startup_state(
+    st.query_params,
+    st.session_state,
+    apply_preset_fn=lambda preset_key, state: apply_preset_to_state(state, preset_key),
+)
 
 # Run ONCE before instantiating any sidebar or main-panel widgets
 active_preset_key = selected_preset_key
@@ -540,13 +549,6 @@ st.session_state["lang"] = selected_lang
 t = TRANSLATIONS[lang]
 
 if "params_initialized" not in st.session_state:
-    url_preset = qp.get("preset", "")
-    if url_preset in PRESETS and st.session_state.get("_applied_url_preset") != url_preset:
-        apply_preset_to_state(st.session_state, url_preset)
-        st.session_state["_applied_url_preset"] = url_preset
-    if url_preset in INFRA_PRESETS:
-        for k, v in INFRA_PRESETS[url_preset].items():
-            st.session_state[k] = v
     st.session_state["params_initialized"] = True
 
 persona_mode = st.segmented_control(
@@ -633,7 +635,9 @@ currency_symbols = {"USD ($)": "$", "CAD (C$)": "C$", "EUR (€)": "€", "GBP (
 scenario_keys = list(scenarios.keys())
 
 st.sidebar.markdown(f"### {t['preset_header']}")
-default_param = qp.get("scenario", scenario_keys[0])
+url_scenario_raw = qp.get("preset") or qp.get("scenario")
+url_scenario_name = resolve_scenario_name(url_scenario_raw, default_name=selected_preset_key if selected_preset_key in scenarios else scenario_keys[0])
+default_param = url_scenario_name if url_scenario_raw else qp.get("scenario", scenario_keys[0])
 default_index = scenario_keys.index(default_param) if default_param in scenario_keys else 0
 selected_preset_key = st.sidebar.selectbox(
     label=t["select_preset"],
@@ -663,13 +667,18 @@ selected_currency_label = st.sidebar.selectbox(
 )
 currency_symbol = currency_symbols[selected_currency_label]
 
-default_loan = get_qp_float(qp, "loan", selected_scenario.get("loan_amount", 500000.0))
-default_rate = get_qp_float(qp, "rate", selected_scenario.get("interest_rate", 6.5))
-default_term = get_qp_float(qp, "term", selected_scenario.get("loan_term", 10.0))
-default_fee = get_qp_float(qp, "fee", selected_scenario.get("discount_fee", 0.0))
-default_equity = get_qp_float(qp, "equity", selected_scenario.get("equity", 50000.0))
-default_hurdle = get_qp_float(qp, "hurdle", selected_scenario.get("hurdle", 8.0))
-url_flows = selected_scenario.get("flows", [])
+url_preset_key = resolve_preset_key(qp.get("preset") or qp.get("scenario"), default_preset="")
+preset_defaults = PRESETS.get(url_preset_key, {})
+default_loan = get_qp_float(qp, "loan", preset_defaults.get("loan", selected_scenario.get("loan_amount", 500000.0)))
+default_rate = get_qp_float(qp, "rate", preset_defaults.get("rate", selected_scenario.get("interest_rate", 6.5)))
+default_term = get_qp_float(qp, "term", preset_defaults.get("term", selected_scenario.get("loan_term", 10.0)))
+default_fee = get_qp_float(qp, "fee", preset_defaults.get("fee", selected_scenario.get("discount_fee", 0.0)))
+default_equity = get_qp_float(qp, "equity", preset_defaults.get("equity", selected_scenario.get("equity", 50000.0)))
+default_hurdle = get_qp_float(qp, "hurdle", preset_defaults.get("hurdle", selected_scenario.get("hurdle", 8.0)))
+url_flows = preset_defaults.get("cfs", selected_scenario.get("flows", []))
+raw_cfs = qp.get("cfs", "")
+if raw_cfs:
+    url_flows = [parse_number(item, default=0.0) for item in str(raw_cfs).split("|")]
 
 st.sidebar.header(t["loan_header"])
 loan_amount = parse_number(
@@ -717,6 +726,12 @@ else:
     annual_debt_service = 0.0
 
 _is_mining_preset = bool(selected_scenario.get("is_mining", False))
+url_archetype = resolve_archetype_key(qp.get("archetype"))
+url_preset_key = resolve_preset_key(qp.get("preset") or qp.get("scenario"), default_preset="custom")
+if url_archetype:
+    _is_mining_preset = True
+elif url_preset_key.startswith("infra_"):
+    _is_mining_preset = False
 if "DSCR Stress-Test" in selected_preset_key:
     active_preset_key = "infra_solar_bess_downside"
 elif "50 MW Solar + BESS" in selected_preset_key:
@@ -1047,9 +1062,13 @@ if is_infra_preset(active_preset_key):
 
     st.stop()
 
+guided_toggle_key = (
+    f"guided_mining_template_mode_{url_preset_key}_{url_archetype or 'none'}"
+)
 use_mining_template = st.toggle(
     "⛏️ Guided Junior Mining Template Mode" if lang == "EN" else "⛏️ Mode Modèle Minier Guidé",
     value=_is_mining_preset,
+    key=guided_toggle_key,
 )
 
 if not use_mining_template:
@@ -1068,10 +1087,18 @@ if not use_mining_template:
     template_capex = loan_amount + initial_equity
 else:
     archetype_keys = list(MINING_ARCHETYPES.keys())
+    if url_archetype in archetype_keys:
+        st.session_state["mining_archetype_select"] = url_archetype
+    archetype_index = (
+        archetype_keys.index(st.session_state["mining_archetype_select"])
+        if st.session_state.get("mining_archetype_select") in archetype_keys
+        else 0
+    )
     selected_arch = st.selectbox(
         "Mining Archetype" if lang == "EN" else "Archétype Minier",
         options=archetype_keys,
         format_func=lambda k: MINING_ARCHETYPES[k]["label"][lang],
+        index=archetype_index,
         key="mining_archetype_select",
     )
     arch_cfg = MINING_ARCHETYPES[selected_arch]
@@ -1126,7 +1153,7 @@ else:
             "Mine Life (Years)" if lang == "EN" else "Durée de Vie (Ans)",
             min_value=1,
             max_value=30,
-            value=int(defaults["mine_life_years"]),
+            value=int(get_qp_float(qp, "mine_life", defaults["mine_life_years"])),
             step=1,
             key=f"mine_life_{selected_arch}",
         )
@@ -1638,7 +1665,30 @@ st.caption("**kabamba.org** — Institutional-style capital, bankability, and we
 
 st.sidebar.markdown("---")
 st.sidebar.subheader(t["share_title"])
-share_url = "https://kabamba-appraisal-tool.streamlit.app/?" + urllib.parse.urlencode({"scenario": selected_preset_key, "currency": currency_symbol, "lang": lang.lower()})
+share_preset = {
+    "👤 Custom / Individual Investor (Default)": "custom",
+    "⛏ Junior Gold Mining Project": "mining_copper_10yr" if use_mining_template and selected_arch == "open_pit_copper" else "junior_mining",
+    "🏦 Senior Project Finance Facility": "credit_senior_facility",
+    "🏢 Commercial Real Estate": "commercial_real_estate",
+    "🏗️ Infrastructure Project": "infrastructure_project",
+    "⚡ 50 MW Solar + BESS (Base Case)": "infra_solar_bess",
+    "⚡ 50 MW Solar + BESS (DSCR Stress-Test)": "infra_solar_bess_downside",
+}.get(selected_preset_key, "custom")
+share_params = {
+    "preset": share_preset,
+    "currency": currency_symbol,
+    "lang": lang.lower(),
+    "loan": f"{loan_amount:.0f}",
+    "equity": f"{initial_equity:.0f}",
+    "rate": f"{interest_rate * 100:.2f}",
+    "term": f"{loan_term:.0f}",
+    "fee": f"{discount_fee_pct * 100:.2f}",
+    "hurdle": f"{hurdle_rate * 100:.2f}",}
+if use_mining_template:
+    share_params["archetype"] = selected_arch
+    share_params["mine_life"] = str(int(mine_life_years))
+share_params["cfs"] = "|".join(f"{float(cf):.2f}" for cf in cash_flows)
+share_url = "https://kabamba-appraisal-tool.streamlit.app/?" + urllib.parse.urlencode(share_params)
 st.sidebar.code(share_url, language="text")
 st.sidebar.caption(t["share_caption"])
 st.sidebar.markdown("---")

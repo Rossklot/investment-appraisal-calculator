@@ -75,12 +75,25 @@ PRESETS = {
 
 
 def apply_preset_to_state(st_session_state, preset_key: str) -> None:
+    if preset_key == "junior_mining":
+        preset_key = "mining_gold_junior"
     p = PRESETS.get(preset_key, PRESETS["custom"])
     st_session_state["selected_preset_key"] = preset_key if preset_key in PRESETS else "custom"
-    st_session_state["input_loan_amount_text"] = f"{p['loan']:.2f}"
-    st_session_state["input_initial_equity_text"] = f"{p['equity']:.2f}"
-    st_session_state["input_interest_rate"] = float(p["rate"])
-    st_session_state["input_loan_term"] = int(p["term"])
-    st_session_state["input_discount_fee"] = float(p["fee"])
-    st_session_state["input_hurdle_rate"] = float(p["hurdle"])
     st_session_state["cfs_text"] = ", ".join(f"{x:.2f}" for x in p["cfs"])
+    st_session_state["guided_mining_template_mode"] = bool(p.get("is_mining", False))
+    if preset_key == "mining_copper_10yr":
+        st_session_state["mining_archetype_select"] = "open_pit_copper"
+    elif preset_key == "mining_gold_junior":
+        st_session_state["mining_archetype_select"] = "small_scale_gold"
+
+    for key in list(st_session_state.keys()):
+        if str(key).startswith((
+            "mining_template_sig", "mining_base_df", "capex_", "mining_schedule_editor",
+            "input_loan_amount_text", "input_initial_equity_text", "input_interest_rate",
+            "input_loan_term", "input_discount_fee", "input_hurdle_rate",
+            "cf_text_",
+        )):
+            try:
+                del st_session_state[key]
+            except Exception:
+                pass

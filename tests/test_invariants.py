@@ -43,11 +43,11 @@ def test_unknown_preset_falls_back_safely():
     assert state["selected_preset_key"] == "junior_mining"
 
 
-def test_startup_hydration_is_idempotent():
-    """Once hydrated, subsequent reruns must not overwrite the active preset."""
+def test_startup_hydration_switches_changed_deep_link():
+    """A changed deep link must switch presets from stale startup state."""
     state = {"selected_preset_key": "infra_solar_bess_downside", "_startup_hydrated": True}
     chosen = hydrate_startup_state({"preset": "junior_mining"}, state)
-    assert chosen == "infra_solar_bess_downside"
+    assert chosen == "junior_mining"
 
 
 def test_evaluate_bankability_zero_debt_service_returns_none():

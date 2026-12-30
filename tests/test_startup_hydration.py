@@ -19,7 +19,7 @@ def test_unknown_param_falls_back_safely():
     assert chosen == "junior_mining"
 
 
-def test_hydration_is_idempotent():
+def test_hydration_switches_when_deep_link_changes():
     state = {"selected_preset_key": "junior_mining", "_startup_hydrated": True}
     chosen = hydrate_startup_state({"preset": "infra_solar_bess"}, state)
-    assert chosen == "junior_mining"
+    assert chosen == "infra_solar_bess"
