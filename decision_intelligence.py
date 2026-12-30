@@ -327,6 +327,11 @@ def evaluate_bankability(
 
     if loan_amount <= 0:
         reasons_pass.append("All-equity capital structure (zero senior debt default risk).")
+    elif min_dscr is None:
+        reasons_fail.append(
+            f"Minimum DSCR of **N/A** could not be calculated; no positive debt-covered cash flow was available "
+            f"(avg DSCR: {'N/A' if avg_dscr is None else f'{avg_dscr:.2f}x'})."
+        )
     elif min_dscr >= 1.35:
         reasons_pass.append(f"Strong Minimum DSCR of **{min_dscr:.2f}x** (exceeds 1.35x senior mining/project covenant).")
     elif min_dscr >= 1.25:
