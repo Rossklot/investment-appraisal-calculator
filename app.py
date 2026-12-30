@@ -1189,6 +1189,9 @@ else:
     )
 
     sidebar_total_cap = max(1.0, loan_amount + initial_equity)
+    debt_ratio = min(1.0, max(0.0, loan_amount / sidebar_total_cap))
+    loan_amount = round(template_capex * debt_ratio, 2)
+    initial_equity = round(template_capex - loan_amount, 2)
     debt_ratio = loan_amount / sidebar_total_cap
     loan_amount = template_capex * debt_ratio
     initial_equity = template_capex * (1.0 - debt_ratio)
