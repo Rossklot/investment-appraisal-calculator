@@ -82,6 +82,8 @@ def apply_royalty_and_tax_waterfall(
     mining_df=None,
     debt_schedule=None,
     tax_shield_interest=True,
+    active_capex=None,
+    tax_life_years=None,
 ):
     """
     Applies Net Smelter Return (NSR) royalty and Corporate Income Tax (with straight-line
@@ -94,7 +96,13 @@ def apply_royalty_and_tax_waterfall(
 
     nsr_rate = float(nsr_royalty_pct) / 100.0
     tax_rate = float(corporate_tax_rate_pct) / 100.0
-    annual_depreciation = float(total_initial_outlay) / float(n_years) if total_initial_outlay > 0 else 0.0
+    depreciation_basis = (
+        float(active_capex)
+        if active_capex is not None and float(active_capex) > 0
+        else float(total_initial_outlay)
+    )
+    depreciation_life = max(1, int(tax_life_years or n_years))
+    annual_depreciation = depreciation_basis / float(depreciation_life)
 
     # Extract gross revenue if mining template is active so NSR applies strictly to revenue
     gross_revenues = []

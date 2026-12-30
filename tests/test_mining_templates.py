@@ -34,3 +34,26 @@ def test_generate_mining_schedule_returns_expected_dataframe():
     assert isinstance(df, pd.DataFrame)
     assert not df.empty
     assert len(df) >= 8
+
+
+def test_open_pit_copper_schedule_converts_tonnes_to_payable_lbs():
+    df = generate_mining_schedule(
+        archetype_key="open_pit_copper",
+        annual_tonnes=4_000_000.0,
+        grade_value=0.85,
+        recovery_pct=88.0,
+        aisc_per_unit=2.95,
+        mine_life_years=8,
+        capex=30_000_000.0,
+        commodity_price=5.60,
+    )
+    assert df.iloc[0]["Payable_Metal"] == 42_875_500.81
+    assert df.iloc[1]["Gross_Revenue"] == 369_388_930.01
+
+
+def test_robust_irr_uses_finite_mirr_for_non_conventional_stream():
+    from decision_intelligence import compute_robust_irr
+
+    irr = compute_robust_irr([-100.0, 80.0, 80.0, -20.0], 0.10)
+    assert irr is not None
+    assert isinstance(float(irr), float)

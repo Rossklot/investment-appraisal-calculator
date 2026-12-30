@@ -5,20 +5,34 @@ import streamlit as st
 
 
 def compute_robust_irr(cash_stream, hurdle_rate=0.08):
-    """Returns economically valid IRR even when closure costs create multiple sign changes."""
-    if not cash_stream or cash_stream[0] >= 0:
+    """Returns a conventional IRR or a safe MIRR fallback for non-conventional streams."""
+    if not cash_stream or len(cash_stream) < 2:
         return np.nan
-    coeffs = list(reversed(cash_stream))
-    roots = np.roots(coeffs)
-    real_roots = [r.real for r in roots if abs(r.imag) < 1e-6 and r.real > 0]
-    valid_irrs = [(1.0 / r) - 1.0 for r in real_roots if ((1.0 / r) - 1.0) > -0.99]
-    positive_irrs = [r for r in valid_irrs if r > 0]
-    if positive_irrs:
-        return float(max(positive_irrs))
-    if valid_irrs:
-        return float(min(valid_irrs, key=lambda x: abs(x - hurdle_rate)))
-    raw = npf.irr(cash_stream)
-    return float(raw) if (raw is not None and not np.isnan(raw)) else np.nan
+
+    cfs = [float(cf) for cf in cash_stream]
+    if cfs[0] >= 0:
+        return np.nan
+
+    sign_changes = sum(
+        1
+        for i in range(1, len(cfs))
+        if cfs[i] != 0.0 and cfs[i - 1] != 0.0
+        and ((cfs[i] > 0.0) != (cfs[i - 1] > 0.0))
+    )
+
+    if sign_changes == 1:
+        raw = npf.irr(cfs)
+        if raw is not None and np.isfinite(raw) and raw > -0.99:
+            return float(raw)
+
+    if sign_changes > 1:
+        try:
+            mirr = npf.mirr(cfs, hurdle_rate, hurdle_rate)
+            return float(mirr) if np.isfinite(mirr) else np.nan
+        except (ValueError, TypeError, OverflowError):
+            return np.nan
+
+    return np.nan
 
 
 def _eval_mining_metrics(

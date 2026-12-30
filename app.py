@@ -1231,8 +1231,29 @@ if debt_grace_years > 0 and loan_amount > 0:
 if not grace_df.empty:
     grace_payments = grace_df["Annual Payment"].tolist()
     debt_schedule = [grace_payments[yr - 1] if yr <= len(grace_payments) else 0.0 for yr in range(1, len(cash_flows) + 1)]
+    debt_schedule_df = grace_df
 else:
     debt_schedule = [annual_debt_service if yr <= int(loan_term) else 0.0 for yr in range(1, len(cash_flows) + 1)]
+    debt_rows = []
+    balance = float(loan_amount)
+    for yr, payment in enumerate(debt_schedule, start=1):
+        interest_paid = balance * float(interest_rate)
+        principal_paid = max(0.0, payment - interest_paid)
+        if yr > int(loan_term):
+            interest_paid = 0.0
+            principal_paid = 0.0
+        end_balance = max(0.0, balance - principal_paid)
+        debt_rows.append({
+            "Year": yr,
+            "Beginning Balance": balance,
+            "Annual Payment": payment,
+            "Interest Paid": interest_paid,
+            "Principal Paid": principal_paid,
+            "Ending Balance": end_balance,
+            "Phase": "Amortizing",
+        })
+        balance = end_balance
+    debt_schedule_df = pd.DataFrame(debt_rows)
 
 cash_flows, tax_waterfall_df = apply_royalty_and_tax_waterfall(
     pre_tax_cash_flows=list(cash_flows),
@@ -1241,11 +1262,31 @@ cash_flows, tax_waterfall_df = apply_royalty_and_tax_waterfall(
     corporate_tax_rate_pct=corporate_tax_rate_pct,
     use_mining_template=use_mining_template,
     mining_df=edited_mining_df if use_mining_template else None,
-    debt_schedule=grace_df if not grace_df.empty else None,
+    debt_schedule=debt_schedule_df if not debt_schedule_df.empty else None,
     tax_shield_interest=True,
+    active_capex=float(template_capex) if use_mining_template else None,
+    tax_life_years=int(mine_life_years) if use_mining_template else None,
 )
 net_cash_flows = [cf - ds for cf, ds in zip(cash_flows, debt_schedule)]
 full_cash_stream = [-total_initial_outlay] + net_cash_flows
+
+if use_mining_template and selected_arch == "open_pit_copper":
+    steady_rows = edited_mining_df.loc[edited_mining_df["Phase"] == "Steady-State"]
+    if not steady_rows.empty:
+        implied_gross = float(steady_rows["Gross_Revenue"].sum())
+        implied_aisc = float(steady_rows["AISC_Cost"].sum())
+        implied_margin_pct = (
+            (implied_gross - implied_aisc) / implied_gross * 100.0
+            if implied_gross > 0
+            else 0.0
+        )
+        if implied_margin_pct >= 50.0 or template_capex < 10_000_000.0:
+            st.warning(
+                f"Lender sanity check: the open-pit Copper template implies a {implied_margin_pct:.1f}% "
+                f"steady-state operating margin on {template_capex:,.0f} of active CapEx. "
+                "Verify ore throughput, grade, recovery, payable-lb conversion, and closure assumptions before lending."
+            )
+project_cash_stream = [-template_capex] + cash_flows if use_mining_template else [-total_initial_outlay] + cash_flows
 
 if eval_mode == t["mode_lease"]:
     npv = sum(cf / ((1 + periodic_rate) ** (yr * m)) for yr, cf in enumerate(cash_flows, 1)) - total_initial_outlay
@@ -1254,10 +1295,19 @@ else:
     npv = float(npf.npv(hurdle_rate, full_cash_stream))
     raw_irr = compute_robust_irr(full_cash_stream, hurdle_rate)
     irr = float(raw_irr) if (raw_irr is not None and not np.isnan(raw_irr)) else None
+    project_irr = compute_robust_irr(project_cash_stream, hurdle_rate)
+    project_irr = float(project_irr) if not np.isnan(project_irr) else None
 
 st.markdown("---")
 st.subheader(t["results_header"])
 if use_mining_template:
+    mine_life_for_term = int(mine_life_years)
+    debt_after_mine_life = max(0, int(loan_term) - mine_life_for_term)
+    if debt_after_mine_life > 0:
+        st.caption(
+            f"Debt/Mine-life reconciliation: mine life {mine_life_for_term} yrs vs loan term {int(loan_term)} yrs; "
+            f"{debt_after_mine_life} post-mine debt year(s) remain in the debt schedule."
+        )
     st.caption(
         "Active Template Funding: "
         f"CapEx {template_capex:,.2f} | Loan {loan_amount:,.2f} | Equity {initial_equity:,.2f} | "
@@ -1267,7 +1317,7 @@ if use_mining_template:
         f"CapEx {template_capex:,.2f} | Dette {loan_amount:,.2f} | Fonds propres {initial_equity:,.2f} | "
         f"Frais {discount_fee_pct * 100:.2f}%"
     )
-m1, m2, m3, m4 = st.columns(4)
+m1, m2, m3, m4, m5 = st.columns(5)
 m1.metric(t["annual_ds"], f"{currency_symbol}{annual_debt_service:,.2f}")
 m2.metric(t["net_outlay"], f"{currency_symbol}{total_initial_outlay:,.2f}")
 if eval_mode == t["mode_lease"]:
@@ -1275,7 +1325,8 @@ if eval_mode == t["mode_lease"]:
     m4.metric(t["irr_label"], t["irr_na"])
 else:
     m3.metric(t["npv_label"], f"{currency_symbol}{npv:,.2f}")
-    m4.metric(t["irr_label"], f"{irr * 100:.2f}%" if irr is not None and not math.isnan(irr) else "N/A")
+    m4.metric("Equity IRR", f"{irr * 100:.2f}%" if irr is not None and not math.isnan(irr) else "N/A")
+    m5.metric("Project / Unlevered IRR", f"{project_irr * 100:.2f}%" if project_irr is not None else "N/A")
 
 df = pd.DataFrame(
     {
@@ -1356,6 +1407,12 @@ _dscr_display = f'{_min_dscr:.2f}x' if isinstance(_min_dscr, (int, float)) else 
 b2.metric(_t('Minimum DSCR', 'RSCD minimum'), _dscr_display)
 b3.metric("LLCR", f"{bankability['llcr']:.2f}x" if not np.isnan(bankability["llcr"]) else "N/A")
 b4.metric("Equity Payback", f"{bankability['payback_year']:.1f} yrs" if bankability["payback_year"] is not None else "Unrecovered")
+_payback_year = bankability.get("payback_year")
+if use_mining_template and selected_arch == "open_pit_copper" and _payback_year is not None and _payback_year < 0.5:
+    st.warning(
+        f"Lender sanity check: equity payback is {_payback_year:.2f} years (<0.5 years). "
+        "Verify operating scale, ramp-up, grade, recovery, and debt assumptions before reliance on this result."
+    )
 
 tab_tornado, tab_mc = st.tabs(["🌪️ Tornado Driver Ranking", "🎲 Monte Carlo Simulation"])
 with tab_tornado:
