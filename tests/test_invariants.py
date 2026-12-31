@@ -83,6 +83,37 @@ def test_evaluate_bankability_none_dscr_with_senior_debt_returns_na():
     assert any("**N/A**" in reason for reason in result["reasons_fail"])
 
 
+def test_evaluate_bankability_rejects_nonfinite_metrics():
+    """NaN/inf valuation and coverage values must render and branch as N/A."""
+    result = di.evaluate_bankability(
+        npv=float("inf"),
+        irr=float("nan"),
+        hurdle_rate=0.10,
+        loan_amount=5_000_000.0,
+        total_initial_outlay=6_000_000.0,
+        cash_flows=[float("inf"), 1_000_000.0],
+        debt_schedule=[500_000.0, 500_000.0],
+        interest_rate=-2.0,
+    )
+    assert result["llcr"] is not None
+    assert not pd.isna(result["min_dscr"]) or result["min_dscr"] is None
+    assert any("N/A" in reason or "not available" in reason for reason in result["reasons_fail"])
+
+
+def test_monte_carlo_no_debt_returns_nan_dscr_and_zero_breach():
+    """All-equity Monte Carlo results must not produce NaN breach probabilities."""
+    _, summary = di.run_monte_carlo(
+        n_sims=25,
+        use_mining_template=False,
+        hurdle_rate=0.10,
+        total_initial_outlay=1_000_000.0,
+        debt_schedule=[0.0, 0.0],
+        cash_flows=[500_000.0, 500_000.0],
+    )
+    assert pd.isna(summary["dscr_p10"])
+    assert summary["prob_breach"] == 0.0
+
+
 def test_downside_stress_matrix_handles_none_dscr():
     """The Downside Stress matrix must tolerate cash flows that produce no DSCR."""
     matrix = generate_three_case_matrix(

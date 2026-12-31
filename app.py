@@ -41,6 +41,27 @@ from scenario_comparison import (
     plot_scenario_comparison,
 )
 
+
+def _is_finite_number(value):
+    try:
+        return math.isfinite(float(value))
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
+@st.cache_data(show_spinner=False)
+def _run_solar_bess_cached(revenue_stress_pct, annual_opex_y1, degradation_rate, opex_escalation, tax_rate):
+    return run_solar_bess_model(
+        SolarBessInputs(
+            revenue_stress_pct=revenue_stress_pct,
+            annual_opex_y1=annual_opex_y1,
+            degradation_rate=degradation_rate,
+            opex_escalation=opex_escalation,
+            tax_rate=tax_rate,
+        )
+    )
+
+
 # Step 1: Translations Dictionary
 TRANSLATIONS = {
     "EN": {
@@ -271,22 +292,22 @@ def _append_institutional_reportlab_sections(
             else ["Covenant Metric", "Calculated Value", "Institutional Benchmark"],
             [
                 "DSCR minimum" if is_fr else "Minimum DSCR",
-                f"{min_dscr:.2f}x" if pd.notna(min_dscr) else "N/A",
+                f"{min_dscr:.2f}x" if _is_finite_number(min_dscr) else "N/A",
                 "Cible >= 1,25x - 1,35x" if is_fr else "Target >= 1.25x - 1.35x",
             ],
             [
                 "DSCR moyen" if is_fr else "Average DSCR",
-                f"{avg_dscr:.2f}x" if pd.notna(avg_dscr) else "N/A",
+                f"{avg_dscr:.2f}x" if _is_finite_number(avg_dscr) else "N/A",
                 "Couverture du service de la dette" if is_fr else "Debt service coverage over loan life",
             ],
             [
                 "Ratio de couverture (LLCR)" if is_fr else "Loan Life Coverage Ratio (LLCR)",
-                f"{llcr:.2f}x" if pd.notna(llcr) else "N/A",
+                f"{llcr:.2f}x" if _is_finite_number(llcr) else "N/A",
                 "Cible >= 1,40x" if is_fr else "Target >= 1.40x",
             ],
             [
                 "Délai de récupération" if is_fr else "Equity Payback Period",
-                f"{payback:.1f} ans" if pd.notna(payback) else "N/A",
+                f"{payback:.1f} ans" if _is_finite_number(payback) else "N/A",
                 "Récupération des capitaux propres" if is_fr else "Time to recover initial equity",
             ],
             [
@@ -355,7 +376,11 @@ def _append_institutional_reportlab_sections(
             driver = str(r.get("Driver", r.iloc[0]))
             low_val = r.get("Low NPV", r.get("Downside_Delta", 0.0))
             high_val = r.get("High NPV", r.get("Upside_Delta", 0.0))
-            swing = abs(float(high_val) - float(low_val)) if pd.notna(high_val) and pd.notna(low_val) else 0.0
+            swing = (
+                abs(float(high_val) - float(low_val))
+                if _is_finite_number(high_val) and _is_finite_number(low_val)
+                else 0.0
+            )
             t_data.append(
                 [
                     driver,
@@ -382,10 +407,10 @@ def _append_institutional_reportlab_sections(
         prob_pos = mc_stats.get("prob_pos_npv", float("nan"))
         mc_data = [
             ["Simulation Percentile / Metric", "Simulated Outcome"],
-            ["P10 Downside Case", f"{currency_symbol}{p10:,.0f}" if pd.notna(p10) else "N/A"],
-            ["P50 Median Expected NPV", f"{currency_symbol}{p50:,.0f}" if pd.notna(p50) else "N/A"],
-            ["P90 Upside Case", f"{currency_symbol}{p90:,.0f}" if pd.notna(p90) else "N/A"],
-            ["Probability of Positive NPV (> 0)", f"{prob_pos:.1f}%" if pd.notna(prob_pos) else "N/A"],
+            ["P10 Downside Case", f"{currency_symbol}{p10:,.0f}" if _is_finite_number(p10) else "N/A"],
+            ["P50 Median Expected NPV", f"{currency_symbol}{p50:,.0f}" if _is_finite_number(p50) else "N/A"],
+            ["P90 Upside Case", f"{currency_symbol}{p90:,.0f}" if _is_finite_number(p90) else "N/A"],
+            ["Probability of Positive NPV (> 0)", f"{prob_pos:.1f}%" if _is_finite_number(prob_pos) else "N/A"],
         ]
         story.append(_styled_table(mc_data, [320, 220]))
         story.append(Spacer(1, 8))
@@ -406,7 +431,7 @@ def _append_institutional_reportlab_sections(
             row_cells = []
             for c in cols:
                 val = r[c]
-                if isinstance(val, (int, float)) and pd.notna(val):
+                if isinstance(val, (int, float)) and pd.notna(val) and math.isfinite(float(val)):
                     row_cells.append(f"{val:.2f}%" if "IRR" in str(c) or "%" in str(c) else f"{currency_symbol}{val:,.0f}")
                 else:
                     row_cells.append(str(val))
@@ -445,8 +470,8 @@ def generate_pdf_report(
     ]
     data = [
         ["Metric", "Value"],
-        [t_dict["npv_label"], f"{currency}{npv:,.2f}"],
-        [t_dict["irr_label"], f"{irr:.2f}%" if not math.isnan(irr) else "N/A"],
+        [t_dict["npv_label"], f"{currency}{npv:,.2f}" if _is_finite_number(npv) else "N/A"],
+        [t_dict["irr_label"], f"{irr:.2f}%" if _is_finite_number(irr) else "N/A"],
         [t_dict["hurdle_rate"], f"{hurdle_rate:.2f}%"],
         [t_dict["net_outlay"], f"{currency}{net_outlay:,.2f}"],
         [t_dict["annual_ds"], f"{currency}{annual_ds:,.2f}"],
@@ -805,14 +830,12 @@ if is_infra_preset(active_preset_key):
                 key=f"infra_tax_{active_preset_key}",
             )
 
-    res = run_solar_bess_model(
-        SolarBessInputs(
-            revenue_stress_pct=rev_stress_pct / 100.0,
-            annual_opex_y1=annual_opex_m * 1_000_000.0,
-            degradation_rate=degradation_pct / 100.0,
-            opex_escalation=opex_esc_pct / 100.0,
-            tax_rate=tax_rate_pct / 100.0,
-        )
+    res = _run_solar_bess_cached(
+        rev_stress_pct / 100.0,
+        annual_opex_m * 1_000_000.0,
+        degradation_pct / 100.0,
+        opex_esc_pct / 100.0,
+        tax_rate_pct / 100.0,
     )
 
     # Top KPI row
@@ -944,23 +967,19 @@ if is_infra_preset(active_preset_key):
             }
         )
         # Compact Base Case (0% Rev Stress) vs. Downside (-15% Rev Stress) comparison
-        base_res = run_solar_bess_model(
-            SolarBessInputs(
-                revenue_stress_pct=0.0,
-                annual_opex_y1=annual_opex_m * 1_000_000.0,
-                degradation_rate=degradation_pct / 100.0,
-                opex_escalation=opex_esc_pct / 100.0,
-                tax_rate=tax_rate_pct / 100.0,
-            )
+        base_res = _run_solar_bess_cached(
+            0.0,
+            annual_opex_m * 1_000_000.0,
+            degradation_pct / 100.0,
+            opex_esc_pct / 100.0,
+            tax_rate_pct / 100.0,
         )
-        down_res = run_solar_bess_model(
-            SolarBessInputs(
-                revenue_stress_pct=-0.15,
-                annual_opex_y1=annual_opex_m * 1_000_000.0,
-                degradation_rate=degradation_pct / 100.0,
-                opex_escalation=opex_esc_pct / 100.0,
-                tax_rate=tax_rate_pct / 100.0,
-            )
+        down_res = _run_solar_bess_cached(
+            -0.15,
+            annual_opex_m * 1_000_000.0,
+            degradation_pct / 100.0,
+            opex_esc_pct / 100.0,
+            tax_rate_pct / 100.0,
         )
 
         def _fmt_status(status: str) -> str:
@@ -1317,13 +1336,17 @@ project_cash_stream = [-template_capex] + cash_flows if use_mining_template else
 
 if eval_mode == t["mode_lease"]:
     npv = sum(cf / ((1 + periodic_rate) ** (yr * m)) for yr, cf in enumerate(cash_flows, 1)) - total_initial_outlay
+    if not _is_finite_number(npv):
+        npv = float("nan")
     irr = None
 else:
     npv = float(npf.npv(hurdle_rate, full_cash_stream))
+    if not _is_finite_number(npv):
+        npv = float("nan")
     raw_irr = compute_robust_irr(full_cash_stream, hurdle_rate)
-    irr = float(raw_irr) if (raw_irr is not None and not np.isnan(raw_irr)) else None
+    irr = float(raw_irr) if _is_finite_number(raw_irr) else None
     project_irr = compute_robust_irr(project_cash_stream, hurdle_rate)
-    project_irr = float(project_irr) if not np.isnan(project_irr) else None
+    project_irr = float(project_irr) if _is_finite_number(project_irr) else None
 
 st.markdown("---")
 st.subheader(t["results_header"])
@@ -1351,9 +1374,9 @@ if eval_mode == t["mode_lease"]:
     m3.metric(t["npc_label"], f"{currency_symbol}{abs(npv):,.2f}")
     m4.metric(t["irr_label"], t["irr_na"])
 else:
-    m3.metric(t["npv_label"], f"{currency_symbol}{npv:,.2f}")
-    m4.metric("Equity IRR", f"{irr * 100:.2f}%" if irr is not None and not math.isnan(irr) else "N/A")
-    m5.metric("Project / Unlevered IRR", f"{project_irr * 100:.2f}%" if project_irr is not None else "N/A")
+    m3.metric(t["npv_label"], f"{currency_symbol}{npv:,.2f}" if _is_finite_number(npv) else "N/A")
+    m4.metric("Equity IRR", f"{irr * 100:.2f}%" if _is_finite_number(irr) else "N/A")
+    m5.metric("Project / Unlevered IRR", f"{project_irr * 100:.2f}%" if _is_finite_number(project_irr) else "N/A")
 
 df = pd.DataFrame(
     {
@@ -1374,7 +1397,7 @@ if not tax_waterfall_df.empty and (nsr_royalty_pct > 0 or corporate_tax_rate_pct
 st.markdown("---")
 st.subheader(t["sensitivity_header"])
 rates = [r / 100 for r in range(1, 30)]
-npvs = [npf.npv(r, full_cash_stream) for r in rates]
+npvs = [value if _is_finite_number(value := npf.npv(r, full_cash_stream)) else float("nan") for r in rates]
 sens_fig = px.line(pd.DataFrame({"Discount Rate (%)": [r * 100 for r in rates], "NPV ($)": npvs}), x="Discount Rate (%)", y="NPV ($)", title=t["sensitivity_title"])
 sens_fig.add_hline(y=0, line_dash="dash", line_color="red")
 st.plotly_chart(sens_fig, use_container_width=True)
@@ -1393,12 +1416,26 @@ with st.expander(t["audit_expander"], expanded=True):
     stressed_op_cfs = [cf * stress_multiplier for cf in cash_flows]
     stressed_net_cfs = [cf - ds for cf, ds in zip(stressed_op_cfs, debt_schedule)]
     stressed_npv = float(npf.npv(hurdle_rate, [-total_initial_outlay] + stressed_net_cfs))
-    active_debt_years = [op_cf / ds for op_cf, ds in zip(stressed_op_cfs, debt_schedule) if ds > 0]
-    live_dscr = float(np.mean(active_debt_years)) if active_debt_years else 1.45 * stress_multiplier
+    if not _is_finite_number(stressed_npv):
+        stressed_npv = float("nan")
+    active_debt_ratios = [
+        ratio
+        for op_cf, ds in zip(stressed_op_cfs, debt_schedule)
+        if ds > 0
+        for ratio in [op_cf / ds]
+        if math.isfinite(ratio)
+    ]
+    live_dscr = float(np.mean(active_debt_ratios)) if active_debt_ratios else None
     with col_metrics:
         st.subheader(t["valuation_impact"])
-        st.metric(f"{t['stressed_npv_label']} (@ {hurdle_rate * 100:.1f}%)", f"{currency_symbol}{stressed_npv:,.2f}", delta=f"{revenue_stress - cost_stress}% {t['net_stress_shift']}")
-        if live_dscr >= 1.30:
+        st.metric(
+            f"{t['stressed_npv_label']} (@ {hurdle_rate * 100:.1f}%)",
+            f"{currency_symbol}{stressed_npv:,.2f}" if _is_finite_number(stressed_npv) else "N/A",
+            delta=f"{revenue_stress - cost_stress}% {t['net_stress_shift']}",
+        )
+        if live_dscr is None:
+            st.info("N/A" if lang == "EN" else "S.O.")
+        elif live_dscr >= 1.30:
             st.success(t["dscr_success"].format(dscr=live_dscr))
         elif live_dscr >= 1.0:
             st.warning(t["dscr_warning"].format(dscr=live_dscr))
@@ -1430,9 +1467,9 @@ with b1:
     else:
         st.error(f"🚨 {_status}")
 _min_dscr = bankability.get('min_dscr') if isinstance(bankability, dict) else None
-_dscr_display = f'{_min_dscr:.2f}x' if isinstance(_min_dscr, (int, float)) else 'N/A'
+_dscr_display = f'{_min_dscr:.2f}x' if _is_finite_number(_min_dscr) else 'N/A'
 b2.metric(_t('Minimum DSCR', 'RSCD minimum'), _dscr_display)
-b3.metric("LLCR", f"{bankability['llcr']:.2f}x" if not np.isnan(bankability["llcr"]) else "N/A")
+b3.metric("LLCR", f"{bankability['llcr']:.2f}x" if _is_finite_number(bankability.get("llcr")) else "N/A")
 b4.metric("Equity Payback", f"{bankability['payback_year']:.1f} yrs" if bankability["payback_year"] is not None else "Unrecovered")
 _payback_year = bankability.get("payback_year")
 if use_mining_template and selected_arch == "open_pit_copper" and _payback_year is not None and _payback_year < 0.5:
@@ -1552,7 +1589,7 @@ df_summary = pd.DataFrame(
             f"{currency_symbol}{total_initial_outlay:,.2f}",
             f"{currency_symbol}{annual_debt_service:,.2f}",
             f"{currency_symbol}{npv:,.2f}",
-            f"{irr * 100:.2f}%" if irr is not None and not math.isnan(irr) else "N/A",
+            f"{irr * 100:.2f}%" if _is_finite_number(irr) else "N/A",
             f"{hurdle_rate * 100:.2f}%",
         ],
     }
@@ -1562,7 +1599,7 @@ st.download_button(t["dl_csv"], data=df_summary.to_csv(index=False), file_name=f
 excel_summary_rows = [
     ("Valuation", "Initial Capital Outlay", f"{currency_symbol}{total_initial_outlay:,.2f}"),
     ("Valuation", "Net Present Value (NPV)", f"{currency_symbol}{npv:,.2f}"),
-    ("Valuation", "Internal Rate of Return (IRR)", f"{irr * 100:.2f}%" if irr is not None and not np.isnan(irr) else "N/A"),
+    ("Valuation", "Internal Rate of Return (IRR)", f"{irr * 100:.2f}%" if _is_finite_number(irr) else "N/A"),
     ("Bankability", _t("Minimum DSCR", "RSCD minimum"), f"{bankability['min_dscr']:.2f}x" if isinstance(bankability, dict) and isinstance(bankability.get('min_dscr'), (int, float)) else 'N/A'),
     ("Bankability", "Covenant Assessment", str(bankability["status"])),
 ]
@@ -1588,7 +1625,7 @@ st.download_button(
 pdf_data = generate_pdf_report(
     selected_scenario=selected_preset_key,
     npv=npv,
-    irr=irr * 100 if irr is not None and not math.isnan(irr) else 0.0,
+    irr=irr * 100 if _is_finite_number(irr) else 0.0,
     annual_ds=annual_debt_service,
     net_outlay=total_initial_outlay,
     hurdle_rate=hurdle_rate * 100,

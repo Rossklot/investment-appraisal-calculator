@@ -4,13 +4,33 @@ import pandas as pd
 import streamlit as st
 
 
+def _finite_float(value, default=np.nan):
+    try:
+        result = float(value)
+        return result if np.isfinite(result) else float(default)
+    except (TypeError, ValueError, OverflowError):
+        return float(default)
+
+
+def _safe_npv(hurdle_rate, cash_stream):
+    rate = _finite_float(hurdle_rate, 0.08)
+    values = [_finite_float(cf, np.nan) for cf in cash_stream]
+    if rate <= -1.0 or not values or any(not np.isfinite(cf) for cf in values):
+        return np.nan
+    try:
+        result = float(npf.npv(rate, values))
+        return result if np.isfinite(result) else np.nan
+    except (TypeError, ValueError, OverflowError, ZeroDivisionError):
+        return np.nan
+
+
 def compute_robust_irr(cash_stream, hurdle_rate=0.08):
     """Returns a conventional IRR or a safe MIRR fallback for non-conventional streams."""
     if not cash_stream or len(cash_stream) < 2:
         return np.nan
 
-    cfs = [float(cf) for cf in cash_stream]
-    if cfs[0] >= 0:
+    cfs = [_finite_float(cf) for cf in cash_stream]
+    if any(not np.isfinite(cf) for cf in cfs) or cfs[0] >= 0:
         return np.nan
 
     sign_changes = sum(
@@ -78,13 +98,20 @@ def _eval_mining_metrics(
     net_cfs = [cf - ds for cf, ds in zip(op_cfs, debt_sched)]
     stream = [-outlay] + net_cfs
 
-    npv = float(npf.npv(hurdle_rate, stream))
+    npv = _safe_npv(hurdle_rate, stream)
     irr = compute_robust_irr(stream, hurdle_rate)
-    active_dscrs = [cf / ds for cf, ds in zip(op_cfs, debt_sched) if ds > 0]
+    active_dscrs = [
+        ratio
+        for cf, ds in zip(op_cfs, debt_sched)
+        if ds > 0
+        for ratio in [_finite_float(cf / ds)]
+        if np.isfinite(ratio)
+    ]
     min_dscr = float(min(active_dscrs)) if active_dscrs else None
     return npv, irr, min_dscr
 
 
+@st.cache_data(show_spinner=False)
 def run_tornado_analysis(
     use_mining_template,
     base_npv,
@@ -161,10 +188,10 @@ def run_tornado_analysis(
                     "Downside_Delta": min(low_npv, high_npv) - base_npv,
                     "Upside_Delta": max(low_npv, high_npv) - base_npv,
                     "NPV_Swing": abs(high_npv - low_npv),
-                    "Low_IRR_Pct": (low_irr * 100) if not np.isnan(low_irr) else np.nan,
-                    "High_IRR_Pct": (high_irr * 100) if not np.isnan(high_irr) else np.nan,
+                    "Low_IRR_Pct": (low_irr * 100) if np.isfinite(low_irr) else np.nan,
+                    "High_IRR_Pct": (high_irr * 100) if np.isfinite(high_irr) else np.nan,
                     "IRR_Swing_Pct": abs((high_irr - low_irr) * 100)
-                    if (not np.isnan(high_irr) and not np.isnan(low_irr))
+                    if (np.isfinite(high_irr) and np.isfinite(low_irr))
                     else 0.0,
                 }
             )
@@ -202,10 +229,10 @@ def run_tornado_analysis(
                     "Downside_Delta": min(low_npv, high_npv) - base_npv,
                     "Upside_Delta": max(low_npv, high_npv) - base_npv,
                     "NPV_Swing": abs(high_npv - low_npv),
-                    "Low_IRR_Pct": (low_irr * 100) if not np.isnan(low_irr) else np.nan,
-                    "High_IRR_Pct": (high_irr * 100) if not np.isnan(high_irr) else np.nan,
+                    "Low_IRR_Pct": (low_irr * 100) if np.isfinite(low_irr) else np.nan,
+                    "High_IRR_Pct": (high_irr * 100) if np.isfinite(high_irr) else np.nan,
                     "IRR_Swing_Pct": abs((high_irr - low_irr) * 100)
-                    if (not np.isnan(high_irr) and not np.isnan(low_irr))
+                    if (np.isfinite(high_irr) and np.isfinite(low_irr))
                     else 0.0,
                 }
             )
@@ -232,7 +259,14 @@ def run_monte_carlo(
     """Runs vectorized Monte Carlo draws in ~2ms and returns distribution DataFrame & summary stats."""
     rng = np.random.default_rng(seed)
     n_years = len(cash_flows)
-    ds_arr = np.array(debt_schedule, dtype=float)
+    hurdle_rate = _finite_float(hurdle_rate, 0.08)
+    if hurdle_rate <= -1.0:
+        hurdle_rate = 0.08
+    total_initial_outlay = _finite_float(total_initial_outlay, 0.0)
+    ds_arr = np.asarray(debt_schedule, dtype=float)
+    ds_arr = np.where(np.isfinite(ds_arr), ds_arr, 0.0)
+    base_cash_arr = np.asarray(cash_flows, dtype=float)
+    base_cash_arr = np.where(np.isfinite(base_cash_arr), base_cash_arr, 0.0)
     disc_factors = np.array([(1.0 + hurdle_rate) ** t for t in range(1, n_years + 1)], dtype=float)
 
     if use_mining_template and mining_df is not None:
@@ -252,13 +286,15 @@ def run_monte_carlo(
         metal_mult = grade_draws * rec_draws
         sim_op_cfs = (base_rev * price_draws * metal_mult) - (base_aisc * opex_draws * metal_mult) - base_closure
     else:
-        base_cf_arr = np.array(cash_flows, dtype=float)
+        base_cf_arr = base_cash_arr
         rev_draws = np.clip(rng.normal(1.0, price_vol, size=(n_sims, 1)), 0.40, 2.00)
         cost_draws = np.clip(rng.normal(0.0, opex_vol, size=(n_sims, 1)), -0.35, 0.50)
         sim_op_cfs = base_cf_arr * (rev_draws - cost_draws)
 
+    sim_op_cfs = np.where(np.isfinite(sim_op_cfs), sim_op_cfs, 0.0)
     sim_net_cfs = sim_op_cfs - ds_arr
     sim_npvs = -total_initial_outlay + np.sum(sim_net_cfs / disc_factors, axis=1)
+    sim_npvs = np.where(np.isfinite(sim_npvs), sim_npvs, np.nan)
 
     active_mask = ds_arr > 0
     if np.any(active_mask):
@@ -279,20 +315,26 @@ def run_monte_carlo(
         r_est = np.clip(r_est - step, -0.95, 10.0)
     sim_irrs = np.where(np.sum(sim_net_cfs, axis=1) > 0, r_est * 100.0, np.nan)
 
-    valid_irrs = sim_irrs[~np.isnan(sim_irrs)]
-    prob_pos_npv = float(np.mean(sim_npvs > 0) * 100.0)
-    prob_breach = float(np.mean(sim_min_dscrs < covenant_threshold) * 100.0)
+    valid_irrs = sim_irrs[np.isfinite(sim_irrs)]
+    finite_npvs = sim_npvs[np.isfinite(sim_npvs)]
+    prob_pos_npv = float(np.mean(np.where(np.isfinite(sim_npvs), sim_npvs > 0, False)) * 100.0)
+    finite_dscr_breaches = sim_min_dscrs[np.isfinite(sim_min_dscrs)]
+    prob_breach = (
+        float(np.mean(finite_dscr_breaches < covenant_threshold) * 100.0)
+        if finite_dscr_breaches.size
+        else 0.0
+    )
 
     summary = {
-        "npv_p10": float(np.percentile(sim_npvs, 10)),
-        "npv_p50": float(np.percentile(sim_npvs, 50)),
-        "npv_p90": float(np.percentile(sim_npvs, 90)),
+        "npv_p10": float(np.percentile(finite_npvs, 10)) if finite_npvs.size else np.nan,
+        "npv_p50": float(np.percentile(finite_npvs, 50)) if finite_npvs.size else np.nan,
+        "npv_p90": float(np.percentile(finite_npvs, 90)) if finite_npvs.size else np.nan,
         "irr_p10": float(np.percentile(valid_irrs, 10)) if len(valid_irrs) else np.nan,
         "irr_p50": float(np.percentile(valid_irrs, 50)) if len(valid_irrs) else np.nan,
         "irr_p90": float(np.percentile(valid_irrs, 90)) if len(valid_irrs) else np.nan,
-        "dscr_p10": float(np.percentile(sim_min_dscrs, 10)),
-        "dscr_p50": float(np.percentile(sim_min_dscrs, 50)),
-        "dscr_p90": float(np.percentile(sim_min_dscrs, 90)),
+        "dscr_p10": float(np.percentile(finite_dscr_breaches, 10)) if finite_dscr_breaches.size else np.nan,
+        "dscr_p50": float(np.percentile(finite_dscr_breaches, 50)) if finite_dscr_breaches.size else np.nan,
+        "dscr_p90": float(np.percentile(finite_dscr_breaches, 90)) if finite_dscr_breaches.size else np.nan,
         "prob_pos_npv": prob_pos_npv,
         "prob_breach": prob_breach,
     }
@@ -321,7 +363,13 @@ def evaluate_bankability(
     reasons_warn = []
     reasons_fail = []
 
-    active_dscrs = [cf / ds for cf, ds in zip(cash_flows, debt_schedule) if ds > 0 and cf > 0]
+    active_dscrs = [
+        ratio
+        for cf, ds in zip(cash_flows, debt_schedule)
+        if ds > 0 and cf > 0
+        for ratio in [_finite_float(cf / ds)]
+        if np.isfinite(ratio)
+    ]
     min_dscr = float(min(active_dscrs)) if active_dscrs else None
     avg_dscr = float(np.mean(active_dscrs)) if active_dscrs else None
 
@@ -340,16 +388,25 @@ def evaluate_bankability(
         reasons_fail.append(f"Minimum DSCR of **{min_dscr:.2f}x** breaches the 1.25x senior-debt floor (avg DSCR: {"N/A" if avg_dscr is None else f"{avg_dscr:.2f}x"}).")
 
     if loan_amount > 0:
-        disc_r = interest_rate if interest_rate > 0 else hurdle_rate
-        debt_tenor_cfs = [cf for cf, ds in zip(cash_flows, debt_schedule) if ds > 0]
-        pv_cfads = sum(cf / ((1.0 + disc_r) ** t) for t, cf in enumerate(debt_tenor_cfs, 1))
-        llcr = pv_cfads / loan_amount
-        if llcr >= 1.50:
-            reasons_pass.append(f"Healthy Loan Life Coverage Ratio (LLCR) of **{llcr:.2f}x** (exceeds 1.50x target).")
-        elif llcr >= 1.25:
-            reasons_warn.append(f"Moderate LLCR of **{llcr:.2f}x** (between 1.25x and 1.50x; limited tail buffer).")
+        disc_r = _finite_float(interest_rate if interest_rate > 0 else hurdle_rate, 0.08)
+        if disc_r <= -1.0:
+            llcr = np.nan
         else:
+            debt_tenor_cfs = [cf for cf, ds in zip(cash_flows, debt_schedule) if ds > 0]
+            pv_cfads = sum(
+                cf / ((1.0 + disc_r) ** t)
+                for t, cf in enumerate(debt_tenor_cfs, 1)
+                if np.isfinite(cf)
+            )
+            llcr = _finite_float(pv_cfads / loan_amount)
+        if np.isfinite(llcr) and llcr >= 1.50:
+            reasons_pass.append(f"Healthy Loan Life Coverage Ratio (LLCR) of **{llcr:.2f}x** (exceeds 1.50x target).")
+        elif np.isfinite(llcr) and llcr >= 1.25:
+            reasons_warn.append(f"Moderate LLCR of **{llcr:.2f}x** (between 1.25x and 1.50x; limited tail buffer).")
+        elif np.isfinite(llcr):
             reasons_fail.append(f"Insufficient LLCR of **{llcr:.2f}x** (below 1.25x minimum collateral coverage).")
+        else:
+            reasons_fail.append("LLCR of **N/A** could not be calculated from finite debt-tenor cash flows.")
     else:
         llcr = np.nan
 
@@ -373,18 +430,23 @@ def evaluate_bankability(
     else:
         reasons_fail.append(f"Late equity payback of **{payback_year:.1f} years** (exceeds 75% of project life).")
 
-    if npv <= 0:
+    npv = _finite_float(npv)
+    irr = _finite_float(irr)
+
+    if not np.isfinite(npv):
+        reasons_fail.append("NPV is not available (**N/A**); the cash-flow profile is not finite.")
+    elif npv <= 0:
         reasons_fail.append(f"Negative NPV (**${npv:,.0f}**) fails to clear the {hurdle_rate * 100:.1f}% hurdle rate.")
-    elif irr is not None and not np.isnan(irr) and irr < hurdle_rate + 0.02:
+    elif np.isfinite(irr) and irr < hurdle_rate + 0.02:
         reasons_warn.append(f"Thin IRR spread (**{irr * 100:.1f}%** vs. {hurdle_rate * 100:.1f}% hurdle rate).")
     else:
-        irr_txt = f"{irr * 100:.1f}%" if (irr is not None and not np.isnan(irr)) else "N/A"
+        irr_txt = f"{irr * 100:.1f}%" if np.isfinite(irr) else "N/A"
         reasons_pass.append(f"Positive NPV (**${npv:,.0f}**) and IRR (**{irr_txt}**) comfortably exceed the {hurdle_rate * 100:.1f}% hurdle.")
 
     if len(reasons_fail) == 0 and len(reasons_warn) <= 1:
         status = "Likely bankable"
         badge = "success"
-    elif len(reasons_fail) <= 1 and npv > 0 and (min_dscr is None or min_dscr >= 1.10):
+    elif len(reasons_fail) <= 1 and np.isfinite(npv) and npv > 0 and (min_dscr is None or min_dscr >= 1.10):
         status = "Borderline"
         badge = "warning"
     else:

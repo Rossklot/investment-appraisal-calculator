@@ -6,6 +6,14 @@ import plotly.graph_objects as go
 from decision_intelligence import compute_robust_irr, evaluate_bankability
 
 
+def _finite_float(value, default=np.nan):
+    try:
+        result = float(value)
+        return result if np.isfinite(result) else float(default)
+    except (TypeError, ValueError, OverflowError):
+        return float(default)
+
+
 def _find_col(df, keywords):
     """Finds the first column matching any keyword (case-insensitive)."""
     if df is None or df.empty:
@@ -30,7 +38,12 @@ def _build_case_metrics(
 ):
     """Computes standardized institutional appraisal metrics for a single cash-flow scenario."""
     stream = [-float(total_initial_outlay)] + [float(cf) for cf in cash_flows]
-    case_npv = float(npf.npv(hurdle_rate, stream))
+    try:
+        case_npv = float(npf.npv(hurdle_rate, stream))
+        if not np.isfinite(case_npv):
+            case_npv = np.nan
+    except (TypeError, ValueError, OverflowError, ZeroDivisionError):
+        case_npv = np.nan
     case_irr = compute_robust_irr(stream, hurdle_rate=hurdle_rate)
 
     active_bankability_cash_flows = (
@@ -62,19 +75,20 @@ def _build_case_metrics(
         "Initial Outlay": float(total_initial_outlay),
         "Cumulative Net CF": cumulative_cf,
         "NPV": case_npv,
-        "IRR (%)": float(case_irr * 100.0) if not np.isnan(case_irr) else np.nan,
-        "Profitability Index": float(pi) if not np.isnan(pi) else np.nan,
+        "IRR (%)": float(case_irr * 100.0) if np.isfinite(case_irr) else np.nan,
+        "Profitability Index": float(pi) if np.isfinite(pi) else np.nan,
         "Min DSCR": (
-    float(bank["min_dscr"])
-    if bank.get("min_dscr") is not None and not np.isnan(float(bank["min_dscr"]))
+    _finite_float(bank["min_dscr"])
+    if bank.get("min_dscr") is not None and np.isfinite(_finite_float(bank["min_dscr"]))
     else np.nan
 ),
-        "LLCR": float(bank["llcr"]) if not np.isnan(bank["llcr"]) else np.nan,
-        "Payback (Yrs)": float(bank["payback_year"]) if bank["payback_year"] is not None else np.nan,
+        "LLCR": _finite_float(bank["llcr"]),
+        "Payback (Yrs)": _finite_float(bank["payback_year"]),
         "Bankability": bank["status"],
     }
 
 
+@st.cache_data(show_spinner=False)
 def generate_three_case_matrix(
     use_mining_template,
     base_cash_flows,
