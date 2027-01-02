@@ -693,7 +693,8 @@ selected_currency_label = st.sidebar.selectbox(
 currency_symbol = currency_symbols[selected_currency_label]
 
 url_preset_key = resolve_preset_key(qp.get("preset") or qp.get("scenario"), default_preset="")
-preset_defaults = PRESETS.get(url_preset_key, {})
+active_flow_preset_key = resolve_preset_key(selected_preset_key, default_preset="custom")
+preset_defaults = PRESETS.get(active_flow_preset_key, {})
 default_loan = get_qp_float(qp, "loan", preset_defaults.get("loan", selected_scenario.get("loan_amount", 500000.0)))
 default_rate = get_qp_float(qp, "rate", preset_defaults.get("rate", selected_scenario.get("interest_rate", 6.5)))
 default_term = get_qp_float(qp, "term", preset_defaults.get("term", selected_scenario.get("loan_term", 10.0)))
@@ -702,7 +703,7 @@ default_equity = get_qp_float(qp, "equity", preset_defaults.get("equity", select
 default_hurdle = get_qp_float(qp, "hurdle", preset_defaults.get("hurdle", selected_scenario.get("hurdle", 8.0)))
 url_flows = preset_defaults.get("cfs", selected_scenario.get("flows", []))
 raw_cfs = qp.get("cfs", "")
-if raw_cfs:
+if raw_cfs and (not qp.get("preset") and not qp.get("scenario") or url_preset_key == active_flow_preset_key):
     url_flows = [parse_number(item, default=0.0) for item in str(raw_cfs).split("|")]
 
 st.sidebar.header(t["loan_header"])
@@ -1097,13 +1098,19 @@ if not use_mining_template:
     for year in range(1, int(loan_term) + 1):
         with cols[(year - 1) % len(cols)]:
             default_cf = float(url_flows[year - 1]) if year <= len(url_flows) else (float(url_flows[-1]) if url_flows else 0.0)
-            cf_val = parse_number(
-                st.text_input(t["year_noi"].format(year), value=f"{default_cf:,.2f}", key=f"cf_text_{year}"),
-                default=default_cf,
+            cf_val = float(
+                st.number_input(
+                    t["year_noi"].format(year),
+                    value=default_cf,
+                    step=1_000.0,
+                    format="%.2f",
+                    key=f"cf_text_{active_flow_preset_key}_{year}",
+                )
             )
             cash_flows.append(cf_val)
     edited_mining_df = None
     template_capex = loan_amount + initial_equity
+    active_live_cash_flows = list(cash_flows)
 else:
     archetype_keys = list(MINING_ARCHETYPES.keys())
     if url_archetype in archetype_keys:
@@ -1258,6 +1265,7 @@ else:
         annual_debt_service = 0.0
 
     cash_flows = edited_mining_df["Annual_NOI"].astype(float).tolist()
+    active_live_cash_flows = list(cash_flows)
     horizon_years = max(len(cash_flows), int(loan_term))
     if len(cash_flows) < horizon_years:
         cash_flows = cash_flows + [0.0] * (horizon_years - len(cash_flows))
@@ -1300,6 +1308,9 @@ else:
         })
         balance = end_balance
     debt_schedule_df = pd.DataFrame(debt_rows)
+
+active_live_cash_flows = list(active_live_cash_flows)
+st.session_state["cfs"] = list(active_live_cash_flows)
 
 cash_flows, tax_waterfall_df = apply_royalty_and_tax_waterfall(
     pre_tax_cash_flows=list(cash_flows),
@@ -1724,7 +1735,7 @@ share_params = {
 if use_mining_template:
     share_params["archetype"] = selected_arch
     share_params["mine_life"] = str(int(mine_life_years))
-share_params["cfs"] = "|".join(f"{float(cf):.2f}" for cf in cash_flows)
+share_params["cfs"] = "|".join(f"{float(cf):.2f}" for cf in active_live_cash_flows)
 share_url = "https://kabamba-appraisal-tool.streamlit.app/?" + urllib.parse.urlencode(share_params)
 st.sidebar.code(share_url, language="text")
 st.sidebar.caption(t["share_caption"])

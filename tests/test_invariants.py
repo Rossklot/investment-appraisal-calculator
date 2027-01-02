@@ -1,4 +1,6 @@
 import inspect
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
@@ -50,6 +52,18 @@ def test_startup_hydration_switches_changed_deep_link():
     state = {"selected_preset_key": "infra_solar_bess_downside", "_startup_hydrated": True}
     chosen = hydrate_startup_state({"preset": "junior_mining"}, state)
     assert chosen == "junior_mining"
+
+
+def test_app_collects_live_noi_widgets_and_share_permalink():
+    """NOI widgets must feed state, analytics, and permalinks directly, including negatives."""
+    app_source = Path("app.py").read_text()
+
+    assert 'key=f"cf_text_{active_flow_preset_key}_{year}"' in app_source
+    assert 'st.number_input(' in app_source
+    assert 'format="%.2f"' in app_source
+    assert 'st.session_state["cfs"] = list(active_live_cash_flows)' in app_source
+    assert 'share_params["cfs"] = "|".join(f"{float(cf):.2f}" for cf in active_live_cash_flows)' in app_source
+    assert 'key=f"cf_text_{year}"' not in app_source
 
 
 def test_evaluate_bankability_zero_debt_service_returns_none():
